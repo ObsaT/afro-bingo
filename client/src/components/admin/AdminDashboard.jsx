@@ -32,6 +32,58 @@ import {
   Activity,
 } from 'lucide-react';
 
+function BankLogoPicker({ value, onChange }) {
+  const [error, setError] = useState('');
+
+  const handleFile = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Choose a PNG, JPG, or WebP image.');
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError('Choose an image smaller than 1 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onChange(reader.result);
+        setError('');
+      }
+    };
+    reader.onerror = () => setError('Could not read this image. Try another file.');
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="rounded-xl border border-[#3c2980] bg-[#211747] p-3">
+      <div className="flex items-center gap-3">
+        <div className="w-12 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center overflow-hidden border border-white/20">
+          {value ? <img src={value} alt="Payment method logo preview" className="w-full h-full object-contain" /> : <Building2 className="w-5 h-5 text-gray-500" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <label className="block text-xs font-bold text-white mb-1">Payment logo</label>
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20">
+            Choose image
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFile} className="sr-only" />
+          </label>
+          <span className="ml-2 text-[10px] text-gray-400">PNG, JPG, or WebP · up to 1 MB</span>
+        </div>
+        {value && (
+          <button type="button" onClick={() => { onChange(''); setError(''); }} className="min-h-10 px-2 text-xs font-semibold text-rose-300 hover:text-rose-200" aria-label="Remove payment logo">
+            Remove
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
 export default function AdminDashboard({ onExit }) {
   const [token, setToken] = useState(localStorage.getItem('afro_admin_token') || '');
   const [pin, setPin] = useState('');
@@ -100,9 +152,11 @@ export default function AdminDashboard({ onExit }) {
     id: '',
     name: '',
     amharicName: '',
+    railType: 'wallet',
     category: 'RECOMMENDED',
     accountNumber: '',
     recipientName: '',
+    logoUrl: '',
     minAmount: 50,
     maxAmount: 25000,
     bonusBadge: '',
@@ -310,9 +364,11 @@ export default function AdminDashboard({ onExit }) {
           id: '',
           name: '',
           amharicName: '',
+          railType: 'wallet',
           category: 'RECOMMENDED',
           accountNumber: '',
           recipientName: '',
+          logoUrl: '',
           minAmount: 50,
           maxAmount: 25000,
           bonusBadge: '',
@@ -2104,7 +2160,7 @@ export default function AdminDashboard({ onExit }) {
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-sm font-black text-white border border-white/20">
-                          {bank.logoText || '🏦'}
+                          {bank.logoUrl ? <img src={bank.logoUrl} alt={`${bank.name} logo`} className="w-full h-full object-contain rounded-xl bg-white" /> : bank.logoText || '🏦'}
                         </div>
                         <div>
                           <div className="text-xs font-black text-white flex items-center gap-2">
@@ -2869,6 +2925,20 @@ export default function AdminDashboard({ onExit }) {
                 />
               </div>
 
+              <BankLogoPicker value={editingBank.logoUrl || ''} onChange={(logoUrl) => setEditingBank({ ...editingBank, logoUrl })} />
+
+              <div>
+                <label className="text-[10px] text-gray-400 uppercase font-semibold">Payment method type</label>
+                <select
+                  value={editingBank.railType || 'bank'}
+                  onChange={(e) => setEditingBank({ ...editingBank, railType: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white mt-1"
+                >
+                  <option value="wallet">Mobile wallet</option>
+                  <option value="bank">Bank transfer</option>
+                </select>
+              </div>
+
               <div>
                 <label className="text-[10px] text-yellow-400 uppercase font-bold">የሂሳብ ቁጥር (Account Number)</label>
                 <input
@@ -3060,7 +3130,7 @@ export default function AdminDashboard({ onExit }) {
             <div className="flex items-center justify-between border-b border-[#302066] pb-2">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Plus className="w-4 h-4 text-emerald-400" />
-                <span>Add Supported Bank</span>
+                <span>Add Payment Method</span>
               </h3>
               <button
                 onClick={() => setShowAddBankModal(false)}
@@ -3092,6 +3162,20 @@ export default function AdminDashboard({ onExit }) {
                   onChange={(e) => setNewBank({ ...newBank, amharicName: e.target.value })}
                   className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
                 />
+              </div>
+
+              <BankLogoPicker value={newBank.logoUrl || ''} onChange={(logoUrl) => setNewBank({ ...newBank, logoUrl })} />
+
+              <div>
+                <label className="text-[10px] text-gray-400 uppercase font-semibold">Payment method type</label>
+                <select
+                  value={newBank.railType || 'wallet'}
+                  onChange={(e) => setNewBank({ ...newBank, railType: e.target.value })}
+                  className="w-full px-3 py-2 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white mt-1"
+                >
+                  <option value="wallet">Mobile wallet</option>
+                  <option value="bank">Bank transfer</option>
+                </select>
               </div>
 
               <div>

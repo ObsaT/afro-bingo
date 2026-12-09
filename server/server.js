@@ -25,7 +25,7 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 const PORT = process.env.PORT || 4000;
 const MINI_APP_URL = process.env.MINI_APP_URL || 'https://afro-bingo-30fz.onrender.com';
@@ -818,7 +818,7 @@ app.post('/api/admin/withdrawal-cut', requireAdmin, (req, res) => {
   if (isNaN(num) || num < 0 || num > 50) {
     return res.status(400).json({ error: 'Cut percent must be between 0% and 50%' });
   }
-  adminService.withdrawalCutPercent = num;
+  adminService.setWithdrawalCutPercent(num);
   res.json({ success: true, withdrawalCutPercent: num });
 });
 
@@ -827,7 +827,7 @@ app.get('/api/admin/game-settings', requireAdmin, (req, res) => {
   res.json({
     stake: gameEngine.stake,
     houseCut: gameEngine.houseCut,
-    countdown: gameEngine.countdown,
+    countdown: gameEngine.selectionDuration,
     enableSimulation: gameEngine.enableSimulation,
     maxCartelasPerPlayer: gameEngine.maxCartelasPerPlayer,
     totalCartelas: gameEngine.totalCartelas,

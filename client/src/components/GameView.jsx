@@ -71,6 +71,52 @@ export default function GameView({
     });
   };
 
+  const renderCartela = (card, idx, compact = false) => (
+    <div
+      key={card.id}
+      className={`min-w-0 bg-[#1b123d] ${compact ? 'p-1.5' : 'p-2'} rounded-2xl border ${idx === selectedCardIdx ? 'border-yellow-300 ring-1 ring-yellow-300/60' : 'border-[#3b287d]'} shadow-2xl`}
+    >
+      <button
+        type="button"
+        onClick={() => setSelectedCardIdx(idx)}
+        aria-pressed={idx === selectedCardIdx}
+        className={`w-full text-center text-[10px] sm:text-xs font-bold mb-1 rounded-lg py-1 ${idx === selectedCardIdx ? 'text-yellow-300' : 'text-gray-300'}`}
+      >
+        Cartela #{card.id}{idx === selectedCardIdx ? ' · Selected' : ''}
+      </button>
+      <div className={`grid grid-cols-5 ${compact ? 'gap-0.5' : 'gap-1'} mb-1 text-center font-black text-[10px] sm:text-xs`}>
+        {['B', 'I', 'N', 'G', 'O'].map((letter) => (
+          <div key={letter} className={`${colColors[letter]} text-white rounded-md py-0.5 shadow-sm`}>
+            {letter}
+          </div>
+        ))}
+      </div>
+      <div className={`grid grid-cols-5 ${compact ? 'gap-0.5' : 'gap-1'} text-center`}>
+        {card.grid.flatMap((row, rowIdx) =>
+          row.map((val, colIdx) => {
+            const marked = isCellMarked(val);
+            const isFree = val === 0;
+            let cellColor = 'bg-white text-gray-900 font-bold';
+            if (isFree) cellColor = 'bg-[#10b981] text-white';
+            else if (marked) cellColor = 'bg-[#f05a28] text-white font-extrabold shadow-inner scale-95';
+
+            return (
+              <button
+                key={`${rowIdx}-${colIdx}`}
+                type="button"
+                onClick={() => toggleManualMark(val)}
+                aria-label={isFree ? 'Free space' : `Number ${val}${marked ? ', marked' : ''}`}
+                className={`aspect-square flex items-center justify-center rounded ${compact ? 'text-[8px] sm:text-[10px]' : 'text-xs md:text-sm'} cursor-pointer transition active:scale-90 border border-black/10 ${cellColor}`}
+              >
+                {isFree ? <Star className="w-3 h-3 sm:w-4 sm:h-4 fill-white" /> : val}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+
   // Color mapping for columns
   const colColors = {
     B: 'bg-[#3b82f6]', // Blue
@@ -235,8 +281,12 @@ export default function GameView({
           {/* Center: Active Cartela OR Watching Only */}
           <div className="my-2 flex-1 flex flex-col justify-center">
             {activeCartela ? (
-              /* Player's 5x5 Bingo Cartela */
-              <div className="bg-[#1b123d] p-2 rounded-2xl border border-[#3b287d] shadow-2xl">
+              myCartelas.length === 2 ? (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {myCartelas.map((card, idx) => renderCartela(card, idx, true))}
+                </div>
+              ) : (
+              <div>
                 {/* 1 to 3 Cartela Switcher Tabs */}
                 {myCartelas.length > 1 ? (
                   <div className="flex items-center justify-center gap-1.5 mb-2">
@@ -258,45 +308,11 @@ export default function GameView({
                     })}
                   </div>
                 ) : (
-                  <div className="text-center text-xs font-bold text-gray-300 mb-1">
-                    Cartela #{activeCartela.id}
-                  </div>
+                  null
                 )}
-                {/* Headers */}
-                <div className="grid grid-cols-5 gap-1 mb-1 text-center font-black text-xs">
-                  {['B', 'I', 'N', 'G', 'O'].map((l) => (
-                    <div key={l} className={`${colColors[l]} text-white rounded-md py-0.5 shadow-sm`}>
-                      {l}
-                    </div>
-                  ))}
-                </div>
-                {/* 5x5 Grid */}
-                <div className="grid grid-cols-5 gap-1 text-center">
-                  {activeCartela.grid.map((row, rIdx) =>
-                    row.map((val, cIdx) => {
-                      const marked = isCellMarked(val);
-                      const isFree = val === 0;
-
-                      let cellColor = 'bg-white text-gray-900 font-bold';
-                      if (isFree) {
-                        cellColor = 'bg-[#10b981] text-white';
-                      } else if (marked) {
-                        cellColor = 'bg-[#f05a28] text-white font-extrabold shadow-inner scale-95';
-                      }
-
-                      return (
-                        <div
-                          key={`${rIdx}-${cIdx}`}
-                          onClick={() => toggleManualMark(val)}
-                          className={`aspect-square flex items-center justify-center rounded-lg text-xs md:text-sm cursor-pointer transition active:scale-90 border border-black/10 ${cellColor}`}
-                        >
-                          {isFree ? <Star className="w-4 h-4 fill-white" /> : val}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
+                {renderCartela(activeCartela, selectedCardIdx)}
               </div>
+              )
             ) : (
               /* Watching Only View (matches Screenshot 2) */
               <div className="bg-[#1a1238] rounded-xl p-4 border border-[#2d205c] flex flex-col items-center justify-center text-center flex-1 shadow-inner">

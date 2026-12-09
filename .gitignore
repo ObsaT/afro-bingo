@@ -6,6 +6,9 @@ client/dist/
 cloudflared
 tunnel.log
 server/audio_cache/
+server/data/*.sqlite
+server/data/*.sqlite-shm
+server/data/*.sqlite-wal
 photo_*.jpg
 .DS_Store
 *.log

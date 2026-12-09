@@ -390,6 +390,9 @@ export default function BankDepositModal({
 
                 {/* Logo Area */}
                 <div className="h-16 flex items-center justify-center p-2 bg-gray-50/50">
+                  {b.logoUrl ? (
+                    <img src={b.logoUrl} alt={`${b.name} logo`} className="max-h-full max-w-full object-contain" />
+                  ) : <>
                   {b.logoType === 'telebirr' && (
                     <div className="flex items-center gap-1">
                       <span className="text-2xl font-black text-[#008bd2]">telebirr</span>
@@ -416,6 +419,7 @@ export default function BankDepositModal({
                     b.logoType !== 'abyssinia' && (
                       <span className="text-sm font-black text-gray-800">{b.name}</span>
                     )}
+                  </>}
                 </div>
 
                 {/* Bottom title banner */}
@@ -475,6 +479,9 @@ export default function BankDepositModal({
             <div className="p-4 overflow-y-auto flex flex-col gap-3 text-xs text-gray-800">
               {/* Provider Logo Header */}
               <div className="flex justify-center py-1">
+                {selectedBank.logoUrl ? (
+                  <img src={selectedBank.logoUrl} alt={`${selectedBank.name} logo`} className="h-12 max-w-40 object-contain" />
+                ) : <>
                 {selectedBank.logoType === 'telebirr' && (
                   <span className="text-3xl font-black text-[#008bd2]">telebirr</span>
                 )}
@@ -493,6 +500,7 @@ export default function BankDepositModal({
                   selectedBank.logoType !== 'abyssinia' && (
                     <span className="text-base font-black text-gray-900">{selectedBank.name}</span>
                   )}
+                </>}
               </div>
 
               {/* Green Warning Banner matching Screenshot 2 */}

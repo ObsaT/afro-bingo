@@ -72,21 +72,25 @@ class VoiceService {
     }
   }
 
+  getCachePath(lang, gender, formatted) {
+    const voiceProfile = gender === 'male' ? 'male_gentle_v2' : 'female';
+    return path.join(this.cacheDir, `${lang}_${voiceProfile}_${formatted}.mp3`);
+  }
+
   async getAudioFile(ballFormatted, lang = 'am', gender = 'female') {
     const isBingo = typeof ballFormatted === 'string' && ballFormatted.toLowerCase() === 'bingo';
     const targetLang = lang === 'en' ? 'en' : 'am';
     const targetGender = gender === 'male' || gender === 'man' ? 'male' : 'female';
 
     if (isBingo) {
-      const filename = `${targetLang}_${targetGender}_bingo.mp3`;
-      const targetPath = path.join(this.cacheDir, filename);
+      const targetPath = this.getCachePath(targetLang, targetGender, 'bingo');
 
       if (fs.existsSync(targetPath) && fs.statSync(targetPath).size > 1000) {
         return targetPath;
       }
 
       const speechText = targetLang === 'am' ? 'ቢንጎ! ቢንጎ!' : 'Bingo! Bingo!';
-      const rawPath = path.join(this.cacheDir, `raw_${targetLang}_bingo.mp3`);
+      const rawPath = path.join(this.cacheDir, `raw_${targetLang}_${targetGender}_bingo.mp3`);
 
       try {
         const base64 = await googleTTS.getAudioBase64(speechText, {
@@ -101,7 +105,9 @@ class VoiceService {
         if (targetGender === 'female') {
           execSync(`ffmpeg -y -i "${rawPath}" -af "asetrate=24000*1.15,atempo=0.87" "${targetPath}" 2>/dev/null`);
         } else {
-          execSync(`ffmpeg -y -i "${rawPath}" -af "asetrate=24000*0.82,atempo=1.22" "${targetPath}" 2>/dev/null`);
+          execSync(
+            `ffmpeg -y -i "${rawPath}" -af "rubberband=pitch=0.78:tempo=0.95:formant=shifted:pitchq=quality,volume=0.82,lowpass=f=7000" "${targetPath}" 2>/dev/null`
+          );
         }
 
         if (fs.existsSync(rawPath)) {
@@ -118,8 +124,7 @@ class VoiceService {
 
     const { letter, num, formatted } = parseBall(ballFormatted);
 
-    const filename = `${targetLang}_${targetGender}_${formatted}.mp3`;
-    const targetPath = path.join(this.cacheDir, filename);
+    const targetPath = this.getCachePath(targetLang, targetGender, formatted);
 
     // If cached, return immediately
     if (fs.existsSync(targetPath) && fs.statSync(targetPath).size > 1000) {
@@ -128,7 +133,7 @@ class VoiceService {
 
     // Generate speech
     const speechText = getBallSpeechText(letter, num, targetLang);
-    const rawPath = path.join(this.cacheDir, `raw_${targetLang}_${formatted}.mp3`);
+    const rawPath = path.join(this.cacheDir, `raw_${targetLang}_${targetGender}_${formatted}.mp3`);
 
     try {
       const base64 = await googleTTS.getAudioBase64(speechText, {
@@ -140,11 +145,13 @@ class VoiceService {
 
       fs.writeFileSync(rawPath, Buffer.from(base64, 'base64'));
 
-      // Modulate pitch for Girl vs Man
+      // Keep the brighter female voice; make the male variant lower, slower, and softer.
       if (targetGender === 'female') {
         execSync(`ffmpeg -y -i "${rawPath}" -af "asetrate=24000*1.15,atempo=0.87" "${targetPath}" 2>/dev/null`);
       } else {
-        execSync(`ffmpeg -y -i "${rawPath}" -af "asetrate=24000*0.82,atempo=1.22" "${targetPath}" 2>/dev/null`);
+        execSync(
+          `ffmpeg -y -i "${rawPath}" -af "rubberband=pitch=0.78:tempo=0.95:formant=shifted:pitchq=quality,volume=0.82,lowpass=f=7000" "${targetPath}" 2>/dev/null`
+        );
       }
 
       if (fs.existsSync(rawPath)) {
@@ -177,8 +184,7 @@ class VoiceService {
 
       for (const lang of languages) {
         for (const gender of genders) {
-          const filename = `${lang}_${gender}_${formatted}.mp3`;
-          const targetPath = path.join(this.cacheDir, filename);
+          const targetPath = this.getCachePath(lang, gender, formatted);
           if (!fs.existsSync(targetPath)) {
             try {
               await this.getAudioFile(formatted, lang, gender);

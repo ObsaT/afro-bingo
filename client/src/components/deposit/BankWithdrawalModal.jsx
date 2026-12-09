@@ -235,9 +235,13 @@ export default function BankWithdrawalModal({ user, onClose }) {
                 className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition active:scale-95 flex flex-col justify-between"
               >
                 <div className="h-16 flex items-center justify-center p-2 bg-gray-50/50">
-                  <span className={`text-xl font-black ${getLogoColor(m.logoType)}`}>
-                    {m.name}
-                  </span>
+                  {m.logoUrl ? (
+                    <img src={m.logoUrl} alt={`${m.name} logo`} className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <span className={`text-xl font-black ${getLogoColor(m.logoType)}`}>
+                      {m.name}
+                    </span>
+                  )}
                 </div>
                 <div className="bg-[#4a4f59] text-white text-center py-1.5 text-xs font-bold truncate px-1">
                   {m.name}
@@ -254,9 +258,13 @@ export default function BankWithdrawalModal({ user, onClose }) {
           <div className="bg-white text-gray-800 w-full max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 flex flex-col gap-3 relative max-h-[92vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b pb-2">
-              <span className={`text-lg font-black ${getLogoColor(selectedMethod.logoType)}`}>
-                {selectedMethod.name}
-              </span>
+              {selectedMethod.logoUrl ? (
+                <img src={selectedMethod.logoUrl} alt={`${selectedMethod.name} logo`} className="h-10 max-w-40 object-contain" />
+              ) : (
+                <span className={`text-lg font-black ${getLogoColor(selectedMethod.logoType)}`}>
+                  {selectedMethod.name}
+                </span>
+              )}
               <button
                 onClick={() => setSelectedMethod(null)}
                 className="p-1 hover:bg-gray-100 rounded-full transition text-gray-500 hover:text-gray-900"

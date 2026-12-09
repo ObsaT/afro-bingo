@@ -10,10 +10,31 @@
     --accent-purple: #702afb;
     --accent-green: #10b981;
     --accent-blue: #3b82f6;
+    --theme-page: #120c24;
+    --theme-panel: #1b123d;
+    --theme-raised: #251950;
+    --theme-border: #34246e;
+    --theme-accent: #38bdf8;
+  }
+
+  :root[data-theme='ocean'] {
+    --theme-page: #071827;
+    --theme-panel: #102b43;
+    --theme-raised: #183955;
+    --theme-border: #285574;
+    --theme-accent: #38bdf8;
+  }
+
+  :root[data-theme='forest'] {
+    --theme-page: #0b1c17;
+    --theme-panel: #15352a;
+    --theme-raised: #1c4536;
+    --theme-border: #2a624b;
+    --theme-accent: #34d399;
   }
 
   body {
-    background-color: #120c24;
+    background-color: var(--theme-page);
     color: #ffffff;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     user-select: none;
@@ -21,6 +42,85 @@
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
   }
+}
+
+/* Recolor the shared app surfaces while keeping payment/status colors intact. */
+:root[data-theme='ocean'] body,
+:root[data-theme='forest'] body {
+  background-color: var(--theme-page);
+}
+
+:root[data-theme='ocean'] [class~="bg-[#120c24]"],
+:root[data-theme='ocean'] [class~="bg-[#120a26]"],
+:root[data-theme='ocean'] [class~="bg-[#130d29]"],
+:root[data-theme='ocean'] [class~="bg-[#100921]"],
+:root[data-theme='ocean'] [class~="bg-[#140c2e]"],
+:root[data-theme='ocean'] [class~="bg-[#140b2b]"],
+:root[data-theme='ocean'] [class~="bg-[#170e33]"],
+:root[data-theme='ocean'] [class~="bg-[#160e33]"],
+:root[data-theme='ocean'] [class~="bg-[#160f33]"],
+:root[data-theme='ocean'] [class~="bg-[#160d33]"],
+:root[data-theme='forest'] [class~="bg-[#120c24]"],
+:root[data-theme='forest'] [class~="bg-[#120a26]"],
+:root[data-theme='forest'] [class~="bg-[#130d29]"],
+:root[data-theme='forest'] [class~="bg-[#100921]"],
+:root[data-theme='forest'] [class~="bg-[#140c2e]"],
+:root[data-theme='forest'] [class~="bg-[#140b2b]"],
+:root[data-theme='forest'] [class~="bg-[#170e33]"],
+:root[data-theme='forest'] [class~="bg-[#160e33]"],
+:root[data-theme='forest'] [class~="bg-[#160f33]"],
+:root[data-theme='forest'] [class~="bg-[#160d33]"] {
+  background-color: var(--theme-page) !important;
+}
+
+:root[data-theme='ocean'] [class~="bg-[#1b123d]"],
+:root[data-theme='ocean'] [class~="bg-[#1a1238]"],
+:root[data-theme='ocean'] [class~="bg-[#1c133e]"],
+:root[data-theme='ocean'] [class~="bg-[#1f1545]"],
+:root[data-theme='ocean'] [class~="bg-[#20173e]"],
+:root[data-theme='ocean'] [class~="bg-[#191136]"],
+:root[data-theme='ocean'] [class~="bg-[#1e1445]"],
+:root[data-theme='ocean'] [class~="bg-[#1e1346]"],
+:root[data-theme='forest'] [class~="bg-[#1b123d]"],
+:root[data-theme='forest'] [class~="bg-[#1a1238]"],
+:root[data-theme='forest'] [class~="bg-[#1c133e]"],
+:root[data-theme='forest'] [class~="bg-[#1f1545]"],
+:root[data-theme='forest'] [class~="bg-[#20173e]"],
+:root[data-theme='forest'] [class~="bg-[#191136]"],
+:root[data-theme='forest'] [class~="bg-[#1e1445]"],
+:root[data-theme='forest'] [class~="bg-[#1e1346]"] {
+  background-color: var(--theme-panel) !important;
+}
+
+:root[data-theme='ocean'] [class~="bg-[#251950]"],
+:root[data-theme='ocean'] [class~="bg-[#24194d]"],
+:root[data-theme='ocean'] [class~="bg-[#261a54]"],
+:root[data-theme='ocean'] [class~="bg-[#261a52]"],
+:root[data-theme='ocean'] [class~="bg-[#22164d]"],
+:root[data-theme='forest'] [class~="bg-[#251950]"],
+:root[data-theme='forest'] [class~="bg-[#24194d]"],
+:root[data-theme='forest'] [class~="bg-[#261a54]"],
+:root[data-theme='forest'] [class~="bg-[#261a52]"],
+:root[data-theme='forest'] [class~="bg-[#22164d]"] {
+  background-color: var(--theme-raised) !important;
+}
+
+:root[data-theme='ocean'] [class~="border-[#241a4a]"],
+:root[data-theme='ocean'] [class~="border-[#25184a]"],
+:root[data-theme='ocean'] [class~="border-[#32226b]"],
+:root[data-theme='ocean'] [class~="border-[#34246e]"],
+:root[data-theme='forest'] [class~="border-[#241a4a]"],
+:root[data-theme='forest'] [class~="border-[#25184a]"],
+:root[data-theme='forest'] [class~="border-[#32226b]"],
+:root[data-theme='forest'] [class~="border-[#34246e]"] {
+  border-color: var(--theme-border) !important;
+}
+
+:root[data-theme='ocean'] [class~="text-[#38bdf8]"],
+:root[data-theme='forest'] [class~="text-[#38bdf8]"],
+:root[data-theme='ocean'] [class~="text-cyan-400"],
+:root[data-theme='forest'] [class~="text-cyan-400"] {
+  color: var(--theme-accent) !important;
 }
 
 /* Custom scrollbars */

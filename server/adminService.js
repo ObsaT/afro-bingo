@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const path = require('path');
 const { parseEthiopianSms } = require('./smsParser');
+const database = require('./database');
 
 const WALLET_KW = ['telebirr', 'cbe_birr', 'cbebirr', 'ebirr', 'e_birr', 'mpesa', 'amole', 'kacha', 'wallet', 'agent_direct'];
 
@@ -12,7 +13,9 @@ class AdminService {
     this.bankService = null;
     this.adminToken = process.env.ADMIN_TOKEN || 'afro_admin_secret_token_2026';
     this.adminPin = process.env.ADMIN_PIN || 'admin123';
-    this.withdrawalCutPercent = 10; // 10% default company cut on withdrawals
+    const savedWithdrawalCut = database.getSetting('withdrawal_cut_percent');
+    this.withdrawalCutPercent = Number(savedWithdrawalCut ?? 10);
+    if (savedWithdrawalCut === undefined) database.setSetting('withdrawal_cut_percent', this.withdrawalCutPercent);
 
     this.dataDir = path.join(__dirname, 'data');
     this.txFile = path.join(this.dataDir, 'transactions.json');
@@ -64,9 +67,9 @@ class AdminService {
           {
             id: 'agent_1',
             name: 'Bole Medhanealem Agent',
-            phone: '0911445566',
-            bankName: 'Telebirr & CBE',
-            accountNumber: '1000293847561',
+            phone: '0921828049',
+            bankName: 'Telebirr & CBE Birr',
+            accountNumber: '100205081953',
             telegramUsername: 'bole_afro_agent',
             pin: '1234',
             commissionRate: 7, // 7%
@@ -80,9 +83,9 @@ class AdminService {
           {
             id: 'agent_2',
             name: 'Main Cashier Agent',
-            phone: '0911223344',
+            phone: '0921828049',
             bankName: 'Telebirr & CBE Birr',
-            accountNumber: '1000384758392',
+            accountNumber: '1000205081953',
             telegramUsername: 'afro_cashier_agent',
             pin: '1234',
             commissionRate: 7,
@@ -96,14 +99,13 @@ class AdminService {
         ];
         this.saveAgents();
       } else {
-        // Ensure agent_2 exists as well if missing
-        if (!this.agents.some((a) => a.phone === '0911223344')) {
+        if (!this.agents.some((a) => a.phone === '0921828049' && a.name === 'Main Cashier Agent')) {
           this.agents.push({
             id: 'agent_2',
             name: 'Main Cashier Agent',
-            phone: '0911223344',
+            phone: '0921828049',
             bankName: 'Telebirr & CBE Birr',
-            accountNumber: '1000384758392',
+            accountNumber: '1000205081953',
             telegramUsername: 'afro_cashier_agent',
             pin: '1234',
             commissionRate: 7,
@@ -123,6 +125,12 @@ class AdminService {
     } catch (e) {
       this.agents = [];
     }
+  }
+
+  setWithdrawalCutPercent(cutPercent) {
+    this.withdrawalCutPercent = Number(cutPercent);
+    database.setSetting('withdrawal_cut_percent', this.withdrawalCutPercent);
+    return this.withdrawalCutPercent;
   }
 
   setBankService(bankService) {
@@ -1615,7 +1623,8 @@ class AdminService {
       this.gameEngine.houseCut = Math.max(0, Math.min(0.5, parseFloat(settings.houseCut)));
     }
     if (settings.countdown !== undefined) {
-      this.gameEngine.countdown = Math.max(10, parseInt(settings.countdown));
+      this.gameEngine.selectionDuration = Math.max(10, Math.min(300, parseInt(settings.countdown, 10) || 35));
+      if (this.gameEngine.state === 'SELECTION') this.gameEngine.countdown = this.gameEngine.selectionDuration;
     }
     if (settings.enableSimulation !== undefined) {
       this.gameEngine.setSimulation(settings.enableSimulation);
@@ -1641,11 +1650,12 @@ class AdminService {
     if (settings.supportSettings !== undefined) {
       this.gameEngine.saveSupportSettings(settings.supportSettings);
     }
+    this.gameEngine.savePersistentSettings();
     return {
       success: true,
       stake: this.gameEngine.stake,
       houseCut: this.gameEngine.houseCut,
-      countdown: this.gameEngine.countdown,
+      countdown: this.gameEngine.selectionDuration,
       enableSimulation: this.gameEngine.enableSimulation,
       maxCartelasPerPlayer: this.gameEngine.maxCartelasPerPlayer,
       totalCartelas: this.gameEngine.totalCartelas,

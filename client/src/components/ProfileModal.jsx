@@ -13,9 +13,10 @@ import {
   Headphones,
   Phone,
   Users,
+  Palette,
 } from 'lucide-react';
 
-export default function ProfileModal({ user, supportSettings, onOpenAdmin, onOpenAgent, onOpenDeposit }) {
+export default function ProfileModal({ user, supportSettings, theme = 'classic', onThemeChange, onOpenAdmin, onOpenAgent, onOpenDeposit }) {
   const [copied, setCopied] = useState(false);
   const [lang, setLang] = useState('en'); // 'en' | 'am'
 
@@ -150,6 +151,38 @@ export default function ProfileModal({ user, supportSettings, onOpenAdmin, onOpe
           </button>
         </div>
       </div>
+
+      {/* Theme Selection */}
+      <section className="bg-[#1b123d] p-4 rounded-2xl border border-[#32226b]" aria-labelledby="theme-selection-title">
+        <div className="flex items-center gap-2 mb-3">
+          <Palette className="w-4 h-4 text-cyan-400" />
+          <h3 id="theme-selection-title" className="text-sm font-bold text-white">App theme</h3>
+        </div>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Choose app theme">
+          {[
+            { id: 'classic', label: 'Classic', page: '#120c24', panel: '#1b123d', accent: '#702afb' },
+            { id: 'ocean', label: 'Ocean', page: '#071827', panel: '#102b43', accent: '#38bdf8' },
+            { id: 'forest', label: 'Forest', page: '#0b1c17', panel: '#15352a', accent: '#34d399' },
+          ].map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={theme === option.id}
+              onClick={() => onThemeChange?.(option.id)}
+              style={{ borderColor: theme === option.id ? 'var(--theme-accent)' : undefined }}
+              className={`min-h-20 rounded-xl border-2 p-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${theme === option.id ? 'bg-white/10 text-white' : 'border-[#34246e] bg-[#160d33] text-gray-300 hover:bg-white/5'}`}
+            >
+              <span className="flex h-7 overflow-hidden rounded-lg border border-white/20 mb-1.5" aria-hidden="true">
+                <span className="w-1/3" style={{ backgroundColor: option.page }} />
+                <span className="w-1/3" style={{ backgroundColor: option.panel }} />
+                <span className="w-1/3" style={{ backgroundColor: option.accent }} />
+              </span>
+              <span className="text-xs font-bold">{option.label}</span>
+              {theme === option.id && <span className="block text-[10px] text-cyan-200 mt-0.5">Selected</span>}
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* Referral Program */}
       <div className="bg-[#1b123d] p-4 rounded-2xl border border-[#32226b] flex flex-col gap-2.5">

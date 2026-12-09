@@ -28,6 +28,10 @@ This repository includes a `render.yaml` blueprint and is 100% pre-configured fo
 6. Click **Create Web Service**!
    Render will install dependencies, build the frontend Vite app into `client/dist`, launch the Node server, start the Telegram bot, and configure Telegram's **🎮 Play Bingo** menu button automatically to your Render URL.
 
+### Persistent settings database
+
+Game rules, support and bonus settings, payment methods, and the withdrawal cut are stored in SQLite at `server/data/app.sqlite`. Set `DATABASE_PATH` to choose a different database location. On Render, attach persistent storage mounted at `/var/data` and set `DATABASE_PATH=/var/data/app.sqlite`; Render's default filesystem is ephemeral, so database changes are lost when the service restarts or redeploys without a persistent disk.
+
 ---
 
 ## 📸 Features & Faithful UI Implementation

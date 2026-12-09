@@ -2,8 +2,20 @@
 // Industry-standard separation of Mobile Money Wallets ('wallet') vs Commercial Banks ('bank')
 const fs = require('fs');
 const path = require('path');
+const database = require('./database');
 
 const WALLET_IDENTIFIERS = ['telebirr', 'cbe_birr', 'cbebirr', 'ebirr', 'e_birr', 'mpesa', 'amole', 'kacha', 'wallet'];
+const MAX_LOGO_DATA_LENGTH = 1_400_000;
+
+function isValidLogoData(logoUrl) {
+  return (
+    logoUrl === undefined ||
+    logoUrl === '' ||
+    (typeof logoUrl === 'string' &&
+      logoUrl.length <= MAX_LOGO_DATA_LENGTH &&
+      /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logoUrl))
+  );
+}
 
 class BankService {
   constructor(adminService) {
@@ -18,13 +30,17 @@ class BankService {
       }
     } catch (e) {}
 
-    // Load banks from disk or initialize
-    this.banks = [];
-    try {
-      if (fs.existsSync(this.banksFile)) {
-        this.banks = JSON.parse(fs.readFileSync(this.banksFile, 'utf8'));
+    // Prefer the database; import the previous JSON store once if needed.
+    this.banks = database.getSetting('payment_methods') || [];
+    if (!this.banks.length) {
+      try {
+        if (fs.existsSync(this.banksFile)) {
+          this.banks = JSON.parse(fs.readFileSync(this.banksFile, 'utf8'));
+        }
+      } catch (e) {
+        console.error('Failed to import existing payment methods:', e);
       }
-    } catch (e) {}
+    }
 
     if (!this.banks || this.banks.length === 0) {
       // Supported Payment Methods cleanly distinguished into Mobile Wallets vs Commercial Banks
@@ -289,12 +305,9 @@ class BankService {
 
   saveBanks() {
     try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-      fs.writeFileSync(this.banksFile, JSON.stringify(this.banks, null, 2), 'utf8');
+      database.setSetting('payment_methods', this.banks);
     } catch (e) {
-      console.error('Failed to save banks to disk:', e);
+      console.error('Failed to save payment methods to database:', e);
     }
   }
 
@@ -318,6 +331,9 @@ class BankService {
     const idx = this.banks.findIndex((b) => b.id === bankId);
     if (idx === -1) return { success: false, error: 'Bank not found' };
     const bank = this.banks[idx];
+    if (!isValidLogoData(data.logoUrl)) {
+      return { success: false, error: 'Logo must be a PNG, JPG, or WebP image smaller than 1 MB.' };
+    }
 
     if (data.name !== undefined) bank.name = data.name;
     if (data.amharicName !== undefined) bank.amharicName = data.amharicName;
@@ -348,6 +364,7 @@ class BankService {
     if (data.accountFormatHint !== undefined) {
       bank.accountFormatHint = data.accountFormatHint;
     }
+    if (data.logoUrl !== undefined) bank.logoUrl = data.logoUrl;
 
     this.banks[idx] = this.normalizeBankRecord(bank);
     this.saveBanks();
@@ -356,6 +373,9 @@ class BankService {
 
   // Admin adds a new bank or wallet gateway
   addBank(data) {
+    if (!isValidLogoData(data.logoUrl)) {
+      return { success: false, error: 'Logo must be a PNG, JPG, or WebP image smaller than 1 MB.' };
+    }
     const id = (data.name || 'bank').toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now();
     const railType =
       data.railType === 'wallet' || data.railType === 'bank'
@@ -386,6 +406,7 @@ class BankService {
         data.withdrawalAmharicLabel ||
         (isWallet ? `የእርስዎ ${data.name} ስልክ ቁጥር` : `የእርስዎ ${data.name} የባንክ ሂሳብ ቁጥር`),
       logoType: data.logoType || (isWallet ? 'wallet' : 'bank'),
+      logoUrl: data.logoUrl || '',
       videoUrl: data.videoUrl || '',
     });
     this.banks.push(newBank);

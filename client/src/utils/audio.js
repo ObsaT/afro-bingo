@@ -88,28 +88,30 @@ export function formatBallAmharic(ballFormatted) {
   return `${amharicLetter} ${amharicNum}`;
 }
 
-// Warm acoustic announcement chime
+// Soft, warm chime before a called number is announced
 export function playCallChime() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
+    const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(659.25, ctx.currentTime); // E5
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+    osc.frequency.setValueAtTime(523.25, now); // C5, softer than the previous high-pitched cue
+    osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.2); // E5
 
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start();
-    osc.stop(ctx.currentTime + 0.35);
+    osc.stop(now + 0.64);
   } catch (e) { }
 }
 
@@ -185,7 +187,7 @@ export function announceBall(ballFormatted, lang = 'am', gender = 'female') {
       currentCallAudio.currentTime = 0;
     }
 
-    const audioUrl = `/api/voice/ball/${encodeURIComponent(ballFormatted)}?lang=${targetLang}&gender=${targetGender}&v=2`;
+    const audioUrl = `/api/voice/ball/${encodeURIComponent(ballFormatted)}?lang=${targetLang}&gender=${targetGender}&v=3`;
     currentCallAudio = new Audio(audioUrl);
     currentCallAudio.volume = 1.0;
 
@@ -214,7 +216,7 @@ export function announceBingo(lang = 'am', gender = 'female') {
       currentCallAudio.currentTime = 0;
     }
 
-    const audioUrl = `/api/voice/ball/bingo?lang=${targetLang}&gender=${targetGender}&v=1`;
+    const audioUrl = `/api/voice/ball/bingo?lang=${targetLang}&gender=${targetGender}&v=2`;
     currentCallAudio = new Audio(audioUrl);
     currentCallAudio.volume = 1.0;
 

@@ -63,8 +63,32 @@ export default function App() {
   const [voiceGender, setVoiceGender] = useState('female');
   const [bonusSettings, setBonusSettings] = useState(null);
   const [supportSettings, setSupportSettings] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      const savedTheme = localStorage.getItem('afro_bingo_theme');
+      return ['classic', 'ocean', 'forest'].includes(savedTheme) ? savedTheme : 'classic';
+    } catch (e) {
+      return 'classic';
+    }
+  });
 
   const socketRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    const themeColors = {
+      classic: { header: '#130d29', background: '#120c24' },
+      ocean: { header: '#071827', background: '#071827' },
+      forest: { header: '#0b1c17', background: '#0b1c17' },
+    }[theme];
+    if (window.Telegram?.WebApp) {
+      window.Telegram.WebApp.setHeaderColor?.(themeColors.header);
+      window.Telegram.WebApp.setBackgroundColor?.(themeColors.background);
+    }
+    try {
+      localStorage.setItem('afro_bingo_theme', theme);
+    } catch (e) {}
+  }, [theme]);
 
   // 1. Initialize Telegram Mini App & Socket.IO
   useEffect(() => {
@@ -542,6 +566,8 @@ export default function App() {
           <ProfileModal
             user={user}
             supportSettings={supportSettings}
+            theme={theme}
+            onThemeChange={setTheme}
             onOpenDeposit={() => setActiveTab('wallet')}
             onOpenAdmin={() => setShowAdmin(true)}
             onOpenAgent={() => setShowAgent(true)}

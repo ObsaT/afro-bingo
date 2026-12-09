@@ -2,6 +2,7 @@ const { CARTELAS, checkBingo, getBallLetter } = require('./cartelas');
 const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const path = require('path');
+const database = require('./database');
 
 const USERS_FILE = path.join(__dirname, 'data/users.json');
 const BONUS_SETTINGS_FILE = path.join(__dirname, 'data/bonusSettings.json');
@@ -57,11 +58,13 @@ class BingoGameEngine {
     // Voice announcer settings
     this.voiceLanguage = 'am'; // 'am' | 'en'
     this.voiceGender = 'female'; // 'female' ('girl') | 'male' ('man')
+    this.selectionDuration = 35;
+    this.loadPersistentSettings();
 
     // Game state
     this.gameId = this.generateGameId();
     this.state = 'SELECTION'; // 'SELECTION' | 'PLAYING' | 'ENDED'
-    this.countdown = 35; // Cartela selection seconds
+    this.countdown = this.selectionDuration; // Cartela selection seconds
     this.timerInterval = null;
 
     // Cartelas taken in current round: cartelaId -> { userId, username, isBot, cartela }
@@ -130,11 +133,60 @@ class BingoGameEngine {
     }
   }
 
+  loadPersistentSettings() {
+    try {
+      const settings = database.getSetting('game_settings');
+      if (!settings) {
+        // Seed the database once from existing bonus and support configuration.
+        this.savePersistentSettings();
+        return;
+      }
+
+      if (settings.stake !== undefined) this.stake = Math.max(1, Number(settings.stake) || 10);
+      if (settings.houseCut !== undefined) this.houseCut = Math.max(0, Math.min(0.5, Number(settings.houseCut) || 0));
+      this.selectionDuration = Math.max(10, Math.min(300, parseInt(settings.selectionDuration ?? settings.countdown, 10) || 35));
+      if (settings.enableSimulation !== undefined) this.enableSimulation = Boolean(settings.enableSimulation);
+      if (settings.simulatedBotCount !== undefined) this.simulatedBotCount = Math.max(0, parseInt(settings.simulatedBotCount, 10) || 0);
+      if (settings.maxCartelasPerPlayer !== undefined) this.maxCartelasPerPlayer = Math.max(1, Math.min(10, parseInt(settings.maxCartelasPerPlayer, 10) || 3));
+      if (settings.totalCartelas !== undefined) this.totalCartelas = Math.max(10, Math.min(300, parseInt(settings.totalCartelas, 10) || 100));
+      if (settings.voiceLanguage !== undefined) this.voiceLanguage = settings.voiceLanguage === 'en' ? 'en' : 'am';
+      if (settings.voiceGender !== undefined) this.voiceGender = settings.voiceGender === 'male' || settings.voiceGender === 'man' ? 'male' : 'female';
+      if (settings.bonusSettings) this.bonusSettings = settings.bonusSettings;
+      if (settings.supportSettings) this.supportSettings = settings.supportSettings;
+    } catch (e) {
+      console.error('Error loading persistent settings:', e);
+    }
+  }
+
+  savePersistentSettings() {
+    try {
+      database.setSetting('game_settings', {
+        stake: this.stake,
+        houseCut: this.houseCut,
+        selectionDuration: this.selectionDuration,
+        enableSimulation: this.enableSimulation,
+        simulatedBotCount: this.simulatedBotCount,
+        maxCartelasPerPlayer: this.maxCartelasPerPlayer,
+        totalCartelas: this.totalCartelas,
+        voiceLanguage: this.voiceLanguage,
+        voiceGender: this.voiceGender,
+        bonusSettings: this.bonusSettings,
+        supportSettings: this.supportSettings,
+      });
+      return true;
+    } catch (e) {
+      console.error('Error saving persistent settings:', e);
+      return false;
+    }
+  }
+
   loadBonusSettings() {
     try {
-      if (fs.existsSync(BONUS_SETTINGS_FILE)) {
-        const raw = fs.readFileSync(BONUS_SETTINGS_FILE, 'utf8');
-        const parsed = JSON.parse(raw);
+      const fromDatabase = database.getSetting('game_settings')?.bonusSettings;
+      if (fromDatabase) {
+        this.bonusSettings = fromDatabase;
+      } else if (fs.existsSync(BONUS_SETTINGS_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(BONUS_SETTINGS_FILE, 'utf8'));
         if (parsed) {
           this.bonusSettings = {
             firstJoin: {
@@ -149,8 +201,6 @@ class BingoGameEngine {
             },
           };
         }
-      } else {
-        this.saveBonusSettings(this.bonusSettings);
       }
     } catch (e) {
       console.error('Error loading bonus settings:', e);
@@ -175,11 +225,7 @@ class BingoGameEngine {
           };
         }
       }
-      const dataDir = path.dirname(BONUS_SETTINGS_FILE);
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-      }
-      fs.writeFileSync(BONUS_SETTINGS_FILE, JSON.stringify(this.bonusSettings, null, 2), 'utf8');
+      if (this.selectionDuration !== undefined) this.savePersistentSettings();
       return true;
     } catch (e) {
       console.error('Error saving bonus settings:', e);
@@ -189,9 +235,11 @@ class BingoGameEngine {
 
   loadSupportSettings() {
     try {
-      if (fs.existsSync(SUPPORT_SETTINGS_FILE)) {
-        const raw = fs.readFileSync(SUPPORT_SETTINGS_FILE, 'utf8');
-        const parsed = JSON.parse(raw);
+      const fromDatabase = database.getSetting('game_settings')?.supportSettings;
+      if (fromDatabase) {
+        this.supportSettings = fromDatabase;
+      } else if (fs.existsSync(SUPPORT_SETTINGS_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(SUPPORT_SETTINGS_FILE, 'utf8'));
         if (parsed) {
           this.supportSettings = {
             telegramUsername: String(parsed.telegramUsername || 'afrobingo_support').replace(/^@/, '').trim(),
@@ -203,8 +251,6 @@ class BingoGameEngine {
             notice: String(parsed.notice || 'ያጋጠሞትን ማንኛውንም የክፍያ ወይም የጨዋታ ጥያቄ በቴሌግራም አነጋግሩን።').trim(),
           };
         }
-      } else {
-        this.saveSupportSettings(this.supportSettings);
       }
     } catch (e) {
       console.error('Error loading support settings:', e);
@@ -224,11 +270,7 @@ class BingoGameEngine {
           notice: String(newSettings.notice ?? this.supportSettings.notice).trim(),
         };
       }
-      const dataDir = path.dirname(SUPPORT_SETTINGS_FILE);
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-      }
-      fs.writeFileSync(SUPPORT_SETTINGS_FILE, JSON.stringify(this.supportSettings, null, 2), 'utf8');
+      if (this.selectionDuration !== undefined) this.savePersistentSettings();
       if (this.io) {
         this.io.emit('support_settings_updated', this.supportSettings);
       }
@@ -357,7 +399,7 @@ class BingoGameEngine {
   startSelectionPhase() {
     this.state = 'SELECTION';
     this.gameId = this.generateGameId();
-    this.countdown = 35;
+    this.countdown = this.selectionDuration;
     this.takenCartelas.clear();
     this.calledBalls = [];
     this.calledSet.clear();
@@ -399,7 +441,7 @@ class BingoGameEngine {
       if (this.countdown <= 0) {
         if (!this.enableSimulation && this.takenCartelas.size === 0) {
           // No real players joined yet, reset timer to keep waiting for players
-          this.countdown = 35;
+          this.countdown = this.selectionDuration;
           return;
         }
         clearInterval(this.timerInterval);
@@ -699,6 +741,7 @@ class BingoGameEngine {
 
   setMaxCartelasPerPlayer(count) {
     this.maxCartelasPerPlayer = Math.max(1, Math.min(10, parseInt(count) || 3));
+    this.savePersistentSettings();
     this.io.emit('game_settings_updated', {
       maxCartelasPerPlayer: this.maxCartelasPerPlayer,
       totalCartelas: this.totalCartelas,
@@ -710,6 +753,7 @@ class BingoGameEngine {
 
   setTotalCartelas(count) {
     this.totalCartelas = Math.max(10, Math.min(300, parseInt(count) || 100));
+    this.savePersistentSettings();
     this.io.emit('game_settings_updated', {
       totalCartelas: this.totalCartelas,
       simulatedBotCount: this.simulatedBotCount,
@@ -721,6 +765,7 @@ class BingoGameEngine {
 
   setSimulatedBotCount(count) {
     this.simulatedBotCount = Math.max(0, Math.min(this.totalCartelas, parseInt(count) || 20));
+    this.savePersistentSettings();
     if (this.enableSimulation && this.state === 'SELECTION') {
       this.seedBotCartelas();
       this.io.emit('cartela_updated', {
@@ -740,6 +785,7 @@ class BingoGameEngine {
 
   setVoiceLanguage(lang) {
     this.voiceLanguage = lang === 'en' ? 'en' : 'am';
+    this.savePersistentSettings();
     this.io.emit('game_settings_updated', {
       voiceLanguage: this.voiceLanguage,
       voiceGender: this.voiceGender,
@@ -752,6 +798,7 @@ class BingoGameEngine {
 
   setVoiceGender(gender) {
     this.voiceGender = gender === 'male' || gender === 'man' ? 'male' : 'female';
+    this.savePersistentSettings();
     this.io.emit('game_settings_updated', {
       voiceLanguage: this.voiceLanguage,
       voiceGender: this.voiceGender,
@@ -764,6 +811,7 @@ class BingoGameEngine {
 
   setSimulation(enabled) {
     this.enableSimulation = Boolean(enabled);
+    this.savePersistentSettings();
     if (!this.enableSimulation && this.state === 'SELECTION') {
       for (const [cid, entry] of this.takenCartelas.entries()) {
         if (entry.isBot) {

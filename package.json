@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Nam Afro Bingo - Ethiopian Multiplayer Telegram Bot and Mini App",
   "main": "server/server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node server/server.js",
     "build": "npm --prefix client install && npm --prefix client run build",

@@ -30,7 +30,7 @@ import {
 
 export default function AgentPortal({ onExit }) {
   const [phone, setPhone] = useState(localStorage.getItem('afro_agent_phone') || '');
-  const [pin, setPin] = useState(localStorage.getItem('afro_agent_pin') || '');
+  const [pin, setPin] = useState('');
   const [agent, setAgent] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('afro_agent_token') || '');
   const [loginError, setLoginError] = useState('');
@@ -63,6 +63,11 @@ export default function AgentPortal({ onExit }) {
   const [txFee, setTxFee] = useState('0');
   const [txNotes, setTxNotes] = useState('');
   const [togglingAvailability, setTogglingAvailability] = useState(false);
+
+  useEffect(() => {
+    // Older versions kept the agent PIN in browser storage; remove it on upgrade.
+    localStorage.removeItem('afro_agent_pin');
+  }, []);
 
   const showNotification = (msg) => {
     setFeedback(msg);
@@ -117,9 +122,9 @@ export default function AgentPortal({ onExit }) {
       if (data.success) {
         setToken(data.token);
         setAgent(data.agent);
+        setPin('');
         localStorage.setItem('afro_agent_token', data.token);
         localStorage.setItem('afro_agent_phone', phone);
-        localStorage.setItem('afro_agent_pin', pin);
         fetchDashboard(data.agent.id);
       } else {
         setLoginError(data.error || 'Login failed');
@@ -138,7 +143,6 @@ export default function AgentPortal({ onExit }) {
     setPin('');
     localStorage.removeItem('afro_agent_token');
     localStorage.removeItem('afro_agent_phone');
-    localStorage.removeItem('afro_agent_pin');
   };
 
   // Fetch Agent Dashboard
@@ -427,7 +431,7 @@ export default function AgentPortal({ onExit }) {
   // --- LOGIN SCREEN ---
   if (!token || !agent) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-4 bg-[#100921] min-h-screen text-white select-none">
+      <div className="flex-1 flex flex-col items-center justify-center p-4 bg-[#100921] min-h-screen text-white">
         <div className="w-full max-w-sm bg-[#1b123d] p-6 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col items-center text-center">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg mb-3">
             🤝
@@ -440,37 +444,44 @@ export default function AgentPortal({ onExit }) {
 
           <form onSubmit={handleLogin} className="w-full flex flex-col gap-3">
             <div>
-              <label className="text-[10px] text-gray-400 font-bold uppercase block text-left mb-1">
+              <label htmlFor="agent-phone" className="text-xs text-gray-300 font-bold uppercase block text-left mb-1">
                 Agent Phone Number
               </label>
               <input
-                type="text"
+                type="tel"
+                id="agent-phone"
+                autoComplete="tel"
+                inputMode="tel"
+                required
                 placeholder="Enter Phone Number"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-2.5 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white focus:outline-none focus:border-cyan-400"
+                className="w-full min-h-11 px-4 py-2.5 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               />
             </div>
 
             <div>
-              <label className="text-[10px] text-gray-400 font-bold uppercase block text-left mb-1">
+              <label htmlFor="agent-pin" className="text-xs text-gray-300 font-bold uppercase block text-left mb-1">
                 Agent Passcode / PIN
               </label>
               <input
                 type="password"
+                id="agent-pin"
+                autoComplete="current-password"
+                required
                 placeholder="Enter Passcode / PIN"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                className="w-full px-4 py-2.5 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white focus:outline-none focus:border-cyan-400"
+                className="w-full min-h-11 px-4 py-2.5 bg-[#251950] border border-[#3c2980] rounded-xl text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               />
             </div>
 
-            {loginError && <div className="text-xs text-red-400 font-semibold">{loginError}</div>}
+            {loginError && <div role="alert" className="text-sm text-red-300 font-semibold">{loginError}</div>}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-extrabold rounded-xl shadow-lg transition active:scale-95 mt-1"
+              className="w-full min-h-12 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-sm font-extrabold rounded-xl shadow-lg transition active:scale-95 mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
             >
               {loading ? 'Verifying...' : 'Sign In as Agent'}
             </button>
@@ -488,9 +499,17 @@ export default function AgentPortal({ onExit }) {
     );
   }
 
+  const approvalCutPercent = approvingWithdrawal?.cutPercent ?? companyAssets?.withdrawalCutPercent ?? 10;
+  const approvalCutAmount = approvingWithdrawal
+    ? approvingWithdrawal.cutAmount ?? Math.round(approvingWithdrawal.amount * approvalCutPercent / 100)
+    : 0;
+  const approvalNetPayout = approvingWithdrawal
+    ? approvingWithdrawal.netPayout ?? approvingWithdrawal.amount - approvalCutAmount
+    : 0;
+
   // --- LOGGED IN AGENT DASHBOARD ---
   return (
-    <div className="flex flex-col h-screen w-screen max-w-lg mx-auto bg-[#100921] text-white overflow-hidden shadow-2xl select-none">
+    <div className="flex flex-col h-[100dvh] min-h-0 w-full max-w-6xl mx-auto bg-[#100921] text-white overflow-hidden shadow-2xl">
       {/* Header - Fully Responsive for Mobile & APK */}
       <header className="bg-[#181038] border-b border-[#2d1e5e] px-3 py-2 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-2 min-w-0 pr-1">
@@ -550,7 +569,7 @@ export default function AgentPortal({ onExit }) {
 
       {/* Notification banner */}
       {feedback && (
-        <div className="bg-green-600 text-white px-4 py-2 text-xs font-bold text-center flex items-center justify-center gap-2 animate-fade-in shadow-md">
+        <div role="status" aria-live="polite" className="bg-green-700 text-white px-4 py-3 text-sm font-bold text-center flex items-center justify-center gap-2 shadow-md">
           <CheckCircle className="w-4 h-4" />
           <span>{feedback}</span>
         </div>
@@ -606,7 +625,10 @@ export default function AgentPortal({ onExit }) {
           <button
             onClick={handleToggleAvailability}
             disabled={togglingAvailability}
-            className={`px-3 py-2 rounded-xl text-xs font-extrabold shadow-md transition active:scale-95 shrink-0 flex items-center gap-1.5 ${
+            type="button"
+            aria-pressed={agent.isAvailable !== false}
+            aria-label={agent.isAvailable !== false ? 'Pause new deposits' : 'Accept new deposits'}
+            className={`min-h-11 px-3 py-2 rounded-xl text-xs font-extrabold shadow-md transition active:scale-95 shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
               agent.isAvailable !== false
                 ? 'bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-400/30'
                 : 'bg-emerald-500 hover:bg-emerald-400 text-black border border-emerald-300/50'
@@ -629,7 +651,7 @@ export default function AgentPortal({ onExit }) {
         <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
           <span className="text-[9px] text-gray-400 uppercase font-semibold block">Available Float</span>
           <div className="text-xl font-black text-[#ffcc00] mt-0.5 font-mono">
-            {agent.balance.toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
+            {Number(agent.balance || 0).toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
           </div>
           <span className="text-[9px] text-gray-500">Working balance</span>
         </div>
@@ -659,7 +681,7 @@ export default function AgentPortal({ onExit }) {
         <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
           <span className="text-[9px] text-gray-400 uppercase font-semibold block">Total Commission</span>
           <div className="text-xl font-black text-green-400 mt-0.5 font-mono">
-            {agent.totalCommissionEarned.toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
+            {Number(agent.totalCommissionEarned || 0).toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
           </div>
           <span className="text-[9px] text-cyan-300 font-bold">{agent.commissionRate}% per deposit</span>
         </div>
@@ -678,15 +700,16 @@ export default function AgentPortal({ onExit }) {
       </div>
 
       {/* Action Bar: Direct Player Top-Up */}
-      <div className="p-3 bg-[#160e33] flex items-center justify-between border-b border-[#251950]">
+      <div className="p-3 sm:px-4 bg-[#160e33] flex items-center justify-between gap-3 border-b border-[#251950]">
         <div>
-          <h3 className="text-xs font-bold text-white">Manual Telegram Top-Up</h3>
-          <p className="text-[10px] text-gray-400">Money sent to your account? Credit player immediately</p>
+          <h3 className="text-sm font-bold text-white">Manual player top-up</h3>
+          <p className="text-xs text-gray-300">Credit a player after confirming payment</p>
         </div>
 
         <button
+          type="button"
           onClick={() => setShowDirectModal(true)}
-          className="flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white text-xs font-bold rounded-xl shadow-lg transition active:scale-95"
+          className="min-h-11 flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white text-sm font-bold rounded-xl shadow-lg transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
         >
           <Send className="w-3.5 h-3.5" />
           <span>Top Up Player</span>
@@ -694,10 +717,12 @@ export default function AgentPortal({ onExit }) {
       </div>
 
       {/* Tab Navigation for Agent */}
-      <div className="flex border-b border-[#271b54] bg-[#160e33] px-2 pt-1 gap-1">
+      <nav aria-label="Agent dashboard sections" className="flex overflow-x-auto border-b border-[#271b54] bg-[#160e33] px-2 pt-1 gap-1">
         <button
           onClick={() => setActiveTab('deposits')}
-          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-xl transition ${
+          type="button"
+          aria-current={activeTab === 'deposits' ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-1.5 px-3 min-h-11 text-sm font-bold rounded-t-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
             activeTab === 'deposits'
               ? 'bg-[#22164d] text-white border-t-2 border-orange-400 shadow'
               : 'text-gray-400 hover:text-gray-200'
@@ -709,7 +734,9 @@ export default function AgentPortal({ onExit }) {
 
         <button
           onClick={() => setActiveTab('withdrawals')}
-          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-xl transition ${
+          type="button"
+          aria-current={activeTab === 'withdrawals' ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-1.5 px-3 min-h-11 text-sm font-bold rounded-t-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
             activeTab === 'withdrawals'
               ? 'bg-[#22164d] text-white border-t-2 border-green-400 shadow'
               : 'text-gray-400 hover:text-gray-200'
@@ -721,7 +748,9 @@ export default function AgentPortal({ onExit }) {
 
         <button
           onClick={() => setActiveTab('sms')}
-          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-xl transition ${
+          type="button"
+          aria-current={activeTab === 'sms' ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-1.5 px-3 min-h-11 text-sm font-bold rounded-t-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
             activeTab === 'sms'
               ? 'bg-[#22164d] text-white border-t-2 border-emerald-400 shadow'
               : 'text-gray-400 hover:text-gray-200'
@@ -733,7 +762,9 @@ export default function AgentPortal({ onExit }) {
 
         <button
           onClick={() => setActiveTab('assets')}
-          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-xl transition ${
+          type="button"
+          aria-current={activeTab === 'assets' ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-1.5 px-3 min-h-11 text-sm font-bold rounded-t-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
             activeTab === 'assets'
               ? 'bg-[#22164d] text-white border-t-2 border-cyan-400 shadow'
               : 'text-gray-400 hover:text-gray-200'
@@ -742,19 +773,19 @@ export default function AgentPortal({ onExit }) {
           <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
           <span>Company Assets ({companyAssets?.companyMoneyAsset?.toLocaleString() || 0} ETB)</span>
         </button>
-      </div>
+      </nav>
 
       {/* Main Body */}
-      <main className="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+      <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 lg:p-6 flex flex-col gap-4">
         {/* ================= DEPOSITS TAB ================= */}
         {activeTab === 'deposits' && (
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-extrabold text-white flex items-center gap-1.5">
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-orange-400" />
                 <span>Incoming Player Deposits ({pendingRequests.length})</span>
               </h3>
-              <span className="text-[10px] text-gray-400">Check your SMS / App first</span>
+              <span className="text-xs text-gray-300">Confirm funds in your account before approving</span>
             </div>
 
             {/* Quick SMS Fast Scan & Auto-Verify Banner */}
@@ -771,6 +802,7 @@ export default function AgentPortal({ onExit }) {
               <div className="flex gap-2">
                 <input
                   type="text"
+                  aria-label="Paste payment confirmation SMS"
                   placeholder="Paste Telebirr or CBE Birr SMS here to auto-approve..."
                   value={agentSmsInput}
                   onChange={(e) => setAgentSmsInput(e.target.value)}
@@ -780,13 +812,13 @@ export default function AgentPortal({ onExit }) {
                       handleProcessAgentSms();
                     }
                   }}
-                  className="flex-1 px-3 py-1.5 bg-[#0e1726] border border-emerald-500/40 rounded-xl text-xs text-white placeholder-gray-400 focus:outline-none focus:border-emerald-400 font-mono"
+                  className="flex-1 min-h-11 min-w-0 px-3 py-2 bg-[#0e1726] border border-emerald-500/40 rounded-xl text-sm text-white placeholder-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 font-mono"
                 />
                 <button
                   type="button"
                   onClick={() => handleProcessAgentSms()}
                   disabled={smsScanning || !agentSmsInput.trim()}
-                  className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow transition active:scale-95 shrink-0 flex items-center gap-1"
+                  className="min-h-11 px-4 py-2 bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 disabled:opacity-50 text-white text-sm font-black rounded-xl shadow transition active:scale-95 shrink-0 flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
                 >
                   {smsScanning ? '...' : <CheckCircle className="w-3.5 h-3.5" />}
                   <span>{smsScanning ? 'Checking' : 'Auto-Approve'}</span>
@@ -845,34 +877,32 @@ export default function AgentPortal({ onExit }) {
                       </div>
                     </div>
 
-                    <div className="bg-[#261a52] p-2.5 rounded-xl grid grid-cols-2 gap-1.5 text-[10px] text-gray-300">
+                    <div className="bg-[#261a52] p-3 rounded-xl grid grid-cols-2 gap-2 text-xs text-gray-200">
                       <div>
-                        <span className="text-gray-400">Payment reference:</span>{' '}
-                        <span className="font-mono font-bold text-yellow-200">{req.referenceCode || '--'}</span>
+                        <span className="text-gray-400 block">Reference code</span>
+                        <span className="font-mono font-bold text-yellow-200 select-text break-all">{req.referenceCode || '--'}</span>
                       </div>
                       <div>
-                        <span className="text-gray-400">Player Phone:</span>{' '}
-                        <span className="font-mono text-white">{req.accountNumber || '--'}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-gray-400">Ref Code:</span>{' '}
-                        <span className="font-mono text-yellow-300 font-bold">{req.referenceCode}</span>
+                        <span className="text-gray-400 block">Sender phone / account</span>
+                        <span className="font-mono text-white select-text break-all">{req.accountNumber || '--'}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#31226b] text-[10px]">
-                      <span className="text-gray-400 font-mono">{req.createdAt}</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#31226b]">
+                      <span className="text-xs text-gray-400">Requested {req.createdAt}</span>
 
-                      <div className="flex items-center gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button
+                          type="button"
                           onClick={() => handleRejectDeposit(req.id)}
-                          className="px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 font-bold rounded-xl border border-red-500/30 transition active:scale-95"
+                          className="min-h-11 px-3 py-2 bg-red-500/15 hover:bg-red-500/25 text-red-200 text-sm font-bold rounded-xl border border-red-500/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
                         >
                           ውድቅ አድርግ (Reject)
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleVerifyDeposit(req.id)}
-                          className="px-3.5 py-1.5 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-black rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1"
+                          className="min-h-11 px-3 py-2 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white text-sm font-black rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
                         >
                           <CheckCircle className="w-3.5 h-3.5" />
                           <span>አረጋግጥና ጨምር (Top Up Balance)</span>
@@ -927,7 +957,7 @@ export default function AgentPortal({ onExit }) {
                 </span>
               </div>
               <div className="bg-[#24194d] p-2 rounded-xl">
-                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Company Cut Retained (10%)</span>
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Company Cut Retained ({companyAssets?.withdrawalCutPercent ?? 10}%)</span>
                 <span className="text-sm font-black text-orange-400 font-mono">
                   {companyAssets?.totalWithdrawalCuts?.toLocaleString() || 0} ETB
                 </span>
@@ -951,7 +981,8 @@ export default function AgentPortal({ onExit }) {
               ) : (
                 <div className="flex flex-col gap-2.5">
                   {pendingWithdrawals.map((req) => {
-                    const cut = req.cutAmount !== undefined ? req.cutAmount : Math.round(req.amount * 0.10);
+                    const cutPercent = req.cutPercent ?? companyAssets?.withdrawalCutPercent ?? 10;
+                    const cut = req.cutAmount !== undefined ? req.cutAmount : Math.round(req.amount * cutPercent / 100);
                     const netPayout = req.netPayout !== undefined ? req.netPayout : req.amount - cut;
                     const isBankPayment = req.railType === 'bank';
                     const paymentMethod = req.bankName || req.provider || (isBankPayment ? 'Bank transfer' : 'Wallet transfer');
@@ -983,13 +1014,13 @@ export default function AgentPortal({ onExit }) {
                         </div>
 
                         {/* Calculation Breakdown: Gross Amount, Cut Down, Net Payout */}
-                        <div className="bg-[#261a52] p-2.5 rounded-xl grid grid-cols-3 gap-1.5 text-[10px] text-gray-300">
+                        <div className="bg-[#261a52] p-3 rounded-xl grid grid-cols-3 gap-2 text-xs text-gray-200">
                           <div>
                             <span className="text-gray-400">Gross Amount:</span>{' '}
                             <span className="font-bold text-white font-mono">{req.amount} ETB</span>
                           </div>
                           <div>
-                            <span className="text-orange-400">Cut (10%):</span>{' '}
+                            <span className="text-orange-300">Cut ({cutPercent}%):</span>{' '}
                             <span className="font-bold text-orange-300 font-mono">-{cut} ETB</span>
                           </div>
                           <div>
@@ -1009,19 +1040,21 @@ export default function AgentPortal({ onExit }) {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-[#31226b] text-[10px]">
-                          <span className="text-gray-400 font-mono">Ref: {req.referenceCode}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#31226b]">
+                          <span className="text-xs text-gray-300 font-mono">Ref: <span className="select-text break-all">{req.referenceCode || '--'}</span></span>
 
-                          <div className="flex items-center gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <button
+                              type="button"
                               onClick={() => handleRejectWithdrawal(req.id)}
-                              className="px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 font-bold rounded-xl border border-red-500/30 transition active:scale-95"
+                              className="min-h-11 px-3 py-2 bg-red-500/15 hover:bg-red-500/25 text-red-200 text-sm font-bold rounded-xl border border-red-500/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
                             >
                               ውድቅ አድርግ (Reject)
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleStartApproveWithdrawal(req)}
-                              className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 text-white font-black rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1"
+                              className="min-h-11 px-3 py-2 bg-gradient-to-r from-emerald-600 to-green-500 hover:from-emerald-500 hover:to-green-400 text-white text-sm font-black rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
                             >
                               <CheckCircle className="w-3.5 h-3.5" />
                               <span>{netPayout} ETB ላክኩ (Mark Paid & Approve)</span>
@@ -1383,7 +1416,7 @@ export default function AgentPortal({ onExit }) {
                 <span className="text-base font-black text-orange-400 font-mono mt-0.5 block">
                   {companyAssets?.totalWithdrawalCuts?.toLocaleString() || 0} ETB
                 </span>
-                <span className="text-[9px] text-orange-300/70">10% Company Cut</span>
+                <span className="text-[9px] text-orange-300/70">{companyAssets?.withdrawalCutPercent ?? 10}% Company Cut</span>
               </div>
 
               <div className="bg-[#1b123d] p-3 rounded-2xl border border-[#342470]">
@@ -1522,17 +1555,15 @@ export default function AgentPortal({ onExit }) {
                 <span className="font-mono font-bold text-white">{approvingWithdrawal.amount} ETB</span>
               </div>
               <div className="flex justify-between text-orange-400">
-                <span>Company Cut (10%):</span>
+                <span>Company Cut ({approvalCutPercent}%):</span>
                 <span className="font-mono font-bold">
-                  -{approvingWithdrawal.cutAmount !== undefined ? approvingWithdrawal.cutAmount : Math.round(approvingWithdrawal.amount * 0.10)} ETB
+                  -{approvalCutAmount} ETB
                 </span>
               </div>
               <div className="flex justify-between text-gray-300 border-t border-[#372674] pt-1">
                 <span>Base Net Payable:</span>
                 <span className="font-mono font-bold text-green-300">
-                  {approvingWithdrawal.netPayout !== undefined
-                    ? approvingWithdrawal.netPayout
-                    : approvingWithdrawal.amount - (approvingWithdrawal.cutAmount || Math.round(approvingWithdrawal.amount * 0.10))}{' '}
+                  {approvalNetPayout}{' '}
                   ETB
                 </span>
               </div>
