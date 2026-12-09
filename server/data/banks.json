@@ -2,7 +2,7 @@
   {
     "id": "telebirr_fast",
     "name": "Telebirr Fast",
-    "category": "RECOMMENDED",
+    "category": "MOBILE WALLET",
     "accountNumber": "0958945066",
     "recipientName": "Abel haftom gebremichael",
     "agentTelegram": "bole_afro_agent",
@@ -17,12 +17,16 @@
     "withdrawalAgentTelegram": "bole_afro_agent",
     "withdrawalAmharicLabel": "የእርስዎ ቴሌ ብር ቁጥር",
     "logoType": "telebirr",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "wallet",
+    "recommended": true,
+    "accountFormatHint": "09XXXXXXXX",
+    "depositAmharicLabel": "የእርስዎ Telebirr Fast ስልክ ቁጥር (Your Telebirr Fast Phone)"
   },
   {
     "id": "cbe_birr",
     "name": "CBEbirr",
-    "category": "RECOMMENDED",
+    "category": "MOBILE WALLET",
     "accountNumber": "0914035732",
     "recipientName": "Michele Ayalew Tafere",
     "agentTelegram": "bole_afro_agent",
@@ -37,12 +41,16 @@
     "withdrawalAgentTelegram": "bole_afro_agent",
     "withdrawalAmharicLabel": "የእርስዎ የሲቢኢ ብር የሂሳብ ቁጥር",
     "logoType": "cbe_birr",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "wallet",
+    "recommended": true,
+    "accountFormatHint": "09XXXXXXXX",
+    "depositAmharicLabel": "የእርስዎ CBEbirr ስልክ ቁጥር (Your CBEbirr Phone)"
   },
   {
     "id": "awash_bank",
     "name": "Awash Bank",
-    "category": "RECOMMENDED",
+    "category": "BANK TRANSFER",
     "accountNumber": "0130485920194",
     "recipientName": "Nam Bingo PLC",
     "agentTelegram": "piazza_bingo_agent",
@@ -57,12 +65,16 @@
     "withdrawalAgentTelegram": "piazza_bingo_agent",
     "withdrawalAmharicLabel": "የእርስዎ የአዋሽ ባንክ ሂሳብ ቁጥር",
     "logoType": "awash",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "bank",
+    "recommended": true,
+    "accountFormatHint": "Bank Account (8-18 digits)",
+    "depositAmharicLabel": "የእርስዎ Awash Bank ሂሳብ ቁጥር (Your Awash Bank Account No.)"
   },
   {
     "id": "bank_of_abyssinia",
     "name": "Bank of Abyssinia",
-    "category": "RECOMMENDED",
+    "category": "BANK TRANSFER",
     "accountNumber": "84920194",
     "recipientName": "Nam Bingo PLC",
     "agentTelegram": "piazza_bingo_agent",
@@ -77,7 +89,11 @@
     "withdrawalAgentTelegram": "piazza_bingo_agent",
     "withdrawalAmharicLabel": "የእርስዎ የአቢሲኒያ ባንክ ሂሳብ ቁጥር",
     "logoType": "abyssinia",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "bank",
+    "recommended": true,
+    "accountFormatHint": "Bank Account (8-18 digits)",
+    "depositAmharicLabel": "የእርስዎ Bank of Abyssinia ሂሳብ ቁጥር (Your Bank of Abyssinia Account No.)"
   },
   {
     "id": "cbe_bank",
@@ -97,7 +113,11 @@
     "withdrawalAgentTelegram": "bole_afro_agent",
     "withdrawalAmharicLabel": "የእርስዎ የንግድ ባንክ ሂሳብ ቁጥር",
     "logoType": "cbe",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "bank",
+    "recommended": false,
+    "accountFormatHint": "Bank Account (8-18 digits)",
+    "depositAmharicLabel": "የእርስዎ CBE Bank ሂሳብ ቁጥር (Your CBE Bank Account No.)"
   },
   {
     "id": "coop_bank",
@@ -117,12 +137,16 @@
     "withdrawalAgentTelegram": "megenagna_cashier",
     "withdrawalAmharicLabel": "የእርስዎ የኦሮሚያ ህብረት ስራ ባንክ ሂሳብ ቁጥር",
     "logoType": "coop",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "bank",
+    "recommended": false,
+    "accountFormatHint": "Bank Account (8-18 digits)",
+    "depositAmharicLabel": "የእርስዎ COOP BANK ሂሳብ ቁጥር (Your COOP BANK Account No.)"
   },
   {
     "id": "e_birr",
     "name": "E-birr",
-    "category": "BANK TRANSFER",
+    "category": "MOBILE WALLET",
     "accountNumber": "0922334455",
     "recipientName": "Michele Ayalew",
     "agentTelegram": "megenagna_cashier",
@@ -137,6 +161,10 @@
     "withdrawalAgentTelegram": "megenagna_cashier",
     "withdrawalAmharicLabel": "የእርስዎ የኢ-ብር ሂሳብ ቁጥር",
     "logoType": "ebirr",
-    "videoUrl": ""
+    "videoUrl": "",
+    "railType": "wallet",
+    "recommended": false,
+    "accountFormatHint": "09XXXXXXXX",
+    "depositAmharicLabel": "የእርስዎ E-birr ስልክ ቁጥር (Your E-birr Phone)"
   }
 ]

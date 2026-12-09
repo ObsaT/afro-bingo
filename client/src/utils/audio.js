@@ -10,7 +10,7 @@ export function getAudioContext() {
     }
   }
   if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+    audioCtx.resume().catch(() => { });
   }
   return audioCtx;
 }
@@ -24,13 +24,13 @@ export function unlockAudio() {
   try {
     const ctx = getAudioContext();
     if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx.resume().catch(() => { });
     }
     // Unlock HTML5 Audio in Telegram WebApp
     const dummy = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
     dummy.volume = 0.01;
-    dummy.play().catch(() => {});
-  } catch (e) {}
+    dummy.play().catch(() => { });
+  } catch (e) { }
 }
 
 // Amharic Bingo Translation
@@ -93,7 +93,7 @@ export function playCallChime() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -110,7 +110,7 @@ export function playCallChime() {
 
     osc.start();
     osc.stop(ctx.currentTime + 0.35);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 export function playBallPop() {
@@ -122,7 +122,7 @@ export function playClickSound() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -139,7 +139,7 @@ export function playClickSound() {
 
     osc.start();
     osc.stop(ctx.currentTime + 0.08);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // Fanfare when Bingo is hit!
@@ -147,7 +147,7 @@ export function playBingoFanfare() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
     const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
     notes.forEach((freq, idx) => {
@@ -166,7 +166,7 @@ export function playBingoFanfare() {
       osc.start(ctx.currentTime + idx * 0.12);
       osc.stop(ctx.currentTime + idx * 0.12 + 0.4);
     });
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // Active audio element reference to prevent audio overlap
@@ -224,7 +224,7 @@ export function announceBingo(lang = 'am', gender = 'female') {
         console.warn('Bingo audio play error:', err);
       });
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // ----------------------------------------------------
@@ -239,7 +239,7 @@ export function playDepositAlertSound() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
     // Trigger subtle phone vibration if supported
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -284,7 +284,7 @@ export function playWithdrawalAlertSound() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { });
 
     // Trigger subtle phone vibration if supported
     if (typeof navigator !== 'undefined' && navigator.vibrate) {

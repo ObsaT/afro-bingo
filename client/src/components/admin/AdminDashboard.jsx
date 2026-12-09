@@ -24,6 +24,12 @@ import {
   Power,
   Building2,
   Trash2,
+  FileText,
+  Eye,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Clock,
+  Activity,
 } from 'lucide-react';
 
 export default function AdminDashboard({ onExit }) {
@@ -72,6 +78,13 @@ export default function AdminDashboard({ onExit }) {
   const [showAgentFloatModal, setShowAgentFloatModal] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [agentFloatAmount, setAgentFloatAmount] = useState('1000');
+
+  // Agent Ledger Inspection Modal
+  const [showAgentLedgerModal, setShowAgentLedgerModal] = useState(false);
+  const [selectedAgentForLedger, setSelectedAgentForLedger] = useState(null);
+  const [agentLedgerData, setAgentLedgerData] = useState(null);
+  const [loadingLedger, setLoadingLedger] = useState(false);
+  const [ledgerTab, setLedgerTab] = useState('all'); // 'all' | 'deposits' | 'withdrawals'
 
   // Withdrawal Approval with optional transaction fee
   const [approvingWithdrawal, setApprovingWithdrawal] = useState(null);
@@ -507,6 +520,28 @@ export default function AdminDashboard({ onExit }) {
       }
     } catch (err) {
       alert('Error updating agent availability');
+    }
+  };
+
+  // View Agent Detailed Tracking Ledger (Deposits & Withdrawals)
+  const handleViewAgentLedger = async (ag) => {
+    setSelectedAgentForLedger(ag);
+    setShowAgentLedgerModal(true);
+    setLoadingLedger(true);
+    setLedgerTab('all');
+    setAgentLedgerData(null);
+    try {
+      const res = await fetch(`/api/admin/agents/${ag.id}/ledger`, { headers: authHeaders });
+      const data = await res.json();
+      if (data.success) {
+        setAgentLedgerData(data);
+      } else {
+        alert(data.error || 'Failed to fetch agent ledger');
+      }
+    } catch (err) {
+      alert('Network error fetching agent ledger');
+    } finally {
+      setLoadingLedger(false);
     }
   };
 
@@ -1210,7 +1245,7 @@ export default function AdminDashboard({ onExit }) {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold text-white">Local Cashiers & Telegram Agents</h3>
-                <p className="text-[10px] text-gray-400">Manage agent phone numbers, bank accounts & commission</p>
+                <p className="text-[10px] text-gray-400">Track each agent's deposits, withdrawals, float balance & commission</p>
               </div>
 
               <button
@@ -1220,6 +1255,51 @@ export default function AdminDashboard({ onExit }) {
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Agent</span>
               </button>
+            </div>
+
+            {/* All Agents Tracking KPI Summary */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#140b2b] p-3 rounded-2xl border border-[#2d1c59] shadow-md">
+              <div className="bg-[#1e1240] p-2.5 rounded-xl border border-[#35216b]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Total Agent Float</span>
+                <span className="text-sm font-black text-yellow-300 font-mono mt-0.5 block">
+                  {agents.reduce((sum, a) => sum + (Number(a.balance) || 0), 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-gray-500">{agents.length} registered cashiers</span>
+              </div>
+
+              <div className="bg-[#1e1240] p-2.5 rounded-xl border border-[#35216b]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+                  <ArrowDownLeft className="w-3 h-3 text-emerald-400" />
+                  <span>Deposits Tracked</span>
+                </span>
+                <span className="text-sm font-black text-emerald-400 font-mono mt-0.5 block">
+                  {agents.reduce((sum, a) => sum + (Number(a.totalDepositsHandled) || 0), 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-gray-400">
+                  {agents.reduce((sum, a) => sum + (Number(a.totalDepositsCount) || 0), 0)} deposits
+                </span>
+              </div>
+
+              <div className="bg-[#1e1240] p-2.5 rounded-xl border border-[#35216b]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+                  <ArrowUpRight className="w-3 h-3 text-cyan-400" />
+                  <span>Withdrawals Tracked</span>
+                </span>
+                <span className="text-sm font-black text-cyan-300 font-mono mt-0.5 block">
+                  {agents.reduce((sum, a) => sum + (Number(a.totalWithdrawalsHandled) || 0), 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-gray-400">
+                  {agents.reduce((sum, a) => sum + (Number(a.totalWithdrawalsCount) || 0), 0)} paid
+                </span>
+              </div>
+
+              <div className="bg-[#1e1240] p-2.5 rounded-xl border border-[#35216b]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Agent Commissions</span>
+                <span className="text-sm font-black text-orange-400 font-mono mt-0.5 block">
+                  {agents.reduce((sum, a) => sum + (Number(a.totalCommissionEarned) || 0), 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-gray-500">Earned by cashiers</span>
+              </div>
             </div>
 
             <div className="flex flex-col gap-2.5">
@@ -1280,19 +1360,61 @@ export default function AdminDashboard({ onExit }) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 bg-[#251950] p-2 rounded-xl text-[10px] text-gray-300">
-                    <div>
-                      <span className="text-gray-500">Deposits Handled:</span>{' '}
-                      <span className="font-bold text-white">{ag.totalDepositsHandled.toLocaleString()} ETB</span>
+                  {/* 4-Stat Tracking Grid for this Agent */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-[#251950] p-2 rounded-xl text-[10px] text-gray-300">
+                    <div className="bg-[#1b123d] p-1.5 rounded-lg border border-[#322067]">
+                      <span className="text-gray-400 block text-[9px] flex items-center gap-1">
+                        <ArrowDownLeft className="w-2.5 h-2.5 text-emerald-400" />
+                        <span>Deposits Handled:</span>
+                      </span>
+                      <span className="font-bold text-emerald-400 font-mono text-xs">
+                        {(ag.totalDepositsHandled || 0).toLocaleString()} ETB
+                      </span>
+                      <span className="text-[9px] text-gray-500 block">
+                        {ag.totalDepositsCount || 0} deposits {ag.pendingDepositsCount ? `(${ag.pendingDepositsCount} pending)` : ''}
+                      </span>
                     </div>
-                    <div>
-                      <span className="text-gray-500">Commission Earned:</span>{' '}
-                      <span className="font-bold text-green-400">{ag.totalCommissionEarned.toLocaleString()} ETB</span>
+
+                    <div className="bg-[#1b123d] p-1.5 rounded-lg border border-[#322067]">
+                      <span className="text-gray-400 block text-[9px] flex items-center gap-1">
+                        <ArrowUpRight className="w-2.5 h-2.5 text-cyan-400" />
+                        <span>Withdrawals Paid:</span>
+                      </span>
+                      <span className="font-bold text-cyan-300 font-mono text-xs">
+                        {(ag.totalWithdrawalsHandled || 0).toLocaleString()} ETB
+                      </span>
+                      <span className="text-[9px] text-gray-500 block">
+                        {ag.totalWithdrawalsCount || 0} paid {ag.pendingWithdrawalsCount ? `(${ag.pendingWithdrawalsCount} pending)` : ''}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#1b123d] p-1.5 rounded-lg border border-[#322067]">
+                      <span className="text-gray-400 block text-[9px]">Commission Earned:</span>
+                      <span className="font-bold text-orange-400 font-mono text-xs">
+                        {(ag.totalCommissionEarned || 0).toLocaleString()} ETB
+                      </span>
+                      <span className="text-[9px] text-gray-500 block">Rate: {ag.commissionRate}%</span>
+                    </div>
+
+                    <div className="bg-[#1b123d] p-1.5 rounded-lg border border-[#322067]">
+                      <span className="text-gray-400 block text-[9px]">Current Float:</span>
+                      <span className="font-bold text-yellow-300 font-mono text-xs">
+                        {ag.balance.toLocaleString()} ETB
+                      </span>
+                      <span className="text-[9px] text-gray-500 block">Onboarded: {ag.totalPlayersOnboarded || 0}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-1 border-t border-[#291d57] text-[10px]">
-                    <span className="text-gray-400">Onboarded: {ag.totalPlayersOnboarded}</span>
+                    {/* Track Ledger Action */}
+                    <button
+                      onClick={() => handleViewAgentLedger(ag)}
+                      className="px-2.5 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold rounded-lg shadow transition active:scale-95 flex items-center gap-1"
+                      title="Inspect detailed deposit and withdrawal ledger for this agent"
+                    >
+                      <Activity className="w-3 h-3" />
+                      <span>Track Ledger (ዝርዝር ይመልከቱ)</span>
+                    </button>
 
                     <div className="flex items-center gap-2">
                       <button
@@ -2412,6 +2534,261 @@ export default function AdminDashboard({ onExit }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL: Agent Detailed Deposit & Withdrawal Ledger --- */}
+      {showAgentLedgerModal && selectedAgentForLedger && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm animate-fade-in overflow-y-auto">
+          <div className="w-full max-w-2xl bg-[#170e33] p-4 sm:p-5 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col gap-3.5 my-auto max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-[#2d1a5e] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-white">{selectedAgentForLedger.name}</h3>
+                    <span
+                      className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                        selectedAgentForLedger.isAvailable !== false
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                      }`}
+                    >
+                      {selectedAgentForLedger.isAvailable !== false ? '🟢 Online' : '🔴 Offline'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-gray-400 flex items-center gap-2 mt-0.5">
+                    <span>📱 {selectedAgentForLedger.phone}</span>
+                    <span>•</span>
+                    <span>🏦 {selectedAgentForLedger.bankName} ({selectedAgentForLedger.accountNumber})</span>
+                    <span>•</span>
+                    <span className="text-cyan-400">@{selectedAgentForLedger.telegramUsername}</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowAgentLedgerModal(false)}
+                className="p-1.5 bg-[#251950] hover:bg-[#342470] text-gray-400 hover:text-white rounded-xl transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* 4 Agent Tracking Metric Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="bg-[#1f1442] p-2.5 rounded-xl border border-[#342169]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Available Float</span>
+                <span className="text-sm font-black text-yellow-300 font-mono mt-0.5 block">
+                  {(agentLedgerData?.agent?.balance ?? selectedAgentForLedger.balance).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-gray-500">Current cashier float</span>
+              </div>
+
+              <div className="bg-[#1f1442] p-2.5 rounded-xl border border-[#342169]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+                  <ArrowDownLeft className="w-3 h-3 text-emerald-400" />
+                  <span>Deposits Handled</span>
+                </span>
+                <span className="text-sm font-black text-emerald-400 font-mono mt-0.5 block">
+                  {(agentLedgerData?.stats?.totalDepositsAmount ?? selectedAgentForLedger.totalDepositsHandled).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-emerald-300/80">
+                  {agentLedgerData?.stats?.totalDepositsCount ?? selectedAgentForLedger.totalDepositsCount ?? 0} deposits
+                </span>
+              </div>
+
+              <div className="bg-[#1f1442] p-2.5 rounded-xl border border-[#342169]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+                  <ArrowUpRight className="w-3 h-3 text-cyan-400" />
+                  <span>Withdrawals Paid</span>
+                </span>
+                <span className="text-sm font-black text-cyan-300 font-mono mt-0.5 block">
+                  {(agentLedgerData?.stats?.totalWithdrawalsAmount ?? selectedAgentForLedger.totalWithdrawalsHandled ?? 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-cyan-300/80">
+                  {agentLedgerData?.stats?.totalWithdrawalsCount ?? selectedAgentForLedger.totalWithdrawalsCount ?? 0} paid
+                </span>
+              </div>
+
+              <div className="bg-[#1f1442] p-2.5 rounded-xl border border-[#342169]">
+                <span className="text-[9px] text-gray-400 uppercase font-semibold block">Commission Earned</span>
+                <span className="text-sm font-black text-orange-400 font-mono mt-0.5 block">
+                  {(agentLedgerData?.stats?.totalCommissionEarned ?? selectedAgentForLedger.totalCommissionEarned ?? 0).toLocaleString()} ETB
+                </span>
+                <span className="text-[9px] text-orange-300/80">{selectedAgentForLedger.commissionRate}% per deposit</span>
+              </div>
+            </div>
+
+            {/* Filter Tabs inside Modal */}
+            <div className="flex items-center justify-between border-b border-[#2d1a5e] pb-1 gap-2">
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setLedgerTab('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    ledgerTab === 'all'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'bg-[#22154a] text-gray-400 hover:text-white'
+                  }`}
+                >
+                  All ({(agentLedgerData?.transactions || []).length})
+                </button>
+                <button
+                  onClick={() => setLedgerTab('deposits')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
+                    ledgerTab === 'deposits'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-[#22154a] text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <ArrowDownLeft className="w-3 h-3 text-emerald-300" />
+                  <span>Deposits ({(agentLedgerData?.deposits || []).length})</span>
+                </button>
+                <button
+                  onClick={() => setLedgerTab('withdrawals')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
+                    ledgerTab === 'withdrawals'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'bg-[#22154a] text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <ArrowUpRight className="w-3 h-3 text-cyan-300" />
+                  <span>Withdrawals ({(agentLedgerData?.withdrawals || []).length})</span>
+                </button>
+              </div>
+
+              <button
+                onClick={() => handleViewAgentLedger(selectedAgentForLedger)}
+                className="p-1.5 bg-[#251950] hover:bg-[#342470] text-gray-300 rounded-lg text-xs flex items-center gap-1"
+                title="Refresh Ledger"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span className="hidden sm:inline text-[10px]">Refresh</span>
+              </button>
+            </div>
+
+            {/* Ledger Transactions Table */}
+            <div className="flex-1 overflow-y-auto max-h-96 pr-0.5">
+              {loadingLedger ? (
+                <div className="py-12 text-center text-gray-400 text-xs">Loading agent tracking history...</div>
+              ) : (() => {
+                const list =
+                  ledgerTab === 'deposits'
+                    ? agentLedgerData?.deposits || []
+                    : ledgerTab === 'withdrawals'
+                    ? agentLedgerData?.withdrawals || []
+                    : agentLedgerData?.transactions || [];
+
+                if (list.length === 0) {
+                  return (
+                    <div className="py-12 text-center text-gray-500 text-xs bg-[#120826] rounded-2xl border border-[#2b1754]">
+                      No {ledgerTab === 'all' ? '' : ledgerTab} transactions recorded for this agent yet.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="overflow-x-auto bg-[#13092b] rounded-2xl border border-[#2c1859]">
+                    <table className="w-full text-left text-[11px] text-gray-300">
+                      <thead className="bg-[#201147] text-gray-400 uppercase text-[9px] border-b border-[#341d6b]">
+                        <tr>
+                          <th className="py-2.5 px-3">Type</th>
+                          <th className="py-2.5 px-3">Ref / Date</th>
+                          <th className="py-2.5 px-3">Player</th>
+                          <th className="py-2.5 px-3 text-right">Amount</th>
+                          <th className="py-2.5 px-3 text-center">Status</th>
+                          <th className="py-2.5 px-3">Details / Fee</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#26154f]">
+                        {list.map((tx) => (
+                          <tr key={tx.id} className="hover:bg-[#1a0e3b] transition">
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-black text-[9px] uppercase ${
+                                  tx.type === 'deposit'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                    : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
+                                }`}
+                              >
+                                {tx.type === 'deposit' ? (
+                                  <>
+                                    <ArrowDownLeft className="w-2.5 h-2.5" />
+                                    <span>Deposit</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ArrowUpRight className="w-2.5 h-2.5" />
+                                    <span>Withdrawal</span>
+                                  </>
+                                )}
+                              </span>
+                            </td>
+
+                            <td className="py-2.5 px-3 font-mono">
+                              <span className="text-yellow-300 font-bold block">{tx.referenceCode || tx.id}</span>
+                              <span className="text-[9px] text-gray-500">{tx.createdAt}</span>
+                            </td>
+
+                            <td className="py-2.5 px-3">
+                              <span className="text-white font-bold block">{tx.username || 'Player'}</span>
+                              <span className="text-[9px] text-gray-400">{tx.accountNumber || tx.provider}</span>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-right font-mono font-bold">
+                              <span className={tx.type === 'deposit' ? 'text-emerald-400' : 'text-cyan-300'}>
+                                {tx.type === 'deposit' ? `+${tx.amount}` : `-${tx.actualPaidAmount || tx.netPayout || tx.amount}`}{' '}
+                                ETB
+                              </span>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded font-black uppercase text-[8px] ${
+                                  tx.status === 'approved' || tx.status === 'completed'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                    : tx.status === 'pending'
+                                    ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
+                                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                }`}
+                              >
+                                {tx.status}
+                              </span>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-[10px] text-gray-400">
+                              {tx.transactionFee ? (
+                                <span className="text-yellow-400 block font-mono">Fee: -{tx.transactionFee} ETB</span>
+                              ) : null}
+                              <span className="truncate block max-w-[140px] text-gray-500">
+                                {tx.processedBy || tx.note || '--'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-2 border-t border-[#2d1a5e] flex items-center justify-between text-xs">
+              <span className="text-gray-400 text-[10px]">
+                Showing complete audit trail for agent {selectedAgentForLedger.name}
+              </span>
+              <button
+                onClick={() => setShowAgentLedgerModal(false)}
+                className="px-4 py-2 bg-[#251950] hover:bg-[#342470] text-white font-bold rounded-xl"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

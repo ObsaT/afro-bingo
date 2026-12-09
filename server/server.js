@@ -334,6 +334,12 @@ app.get('/api/admin/agents', requireAdmin, (req, res) => {
   res.json({ agents: adminService.getAgents() });
 });
 
+// Agent Detailed Ledger & Deposit/Withdrawal Tracking
+app.get('/api/admin/agents/:id/ledger', requireAdmin, (req, res) => {
+  const result = adminService.getAgentLedger(req.params.id);
+  res.json(result);
+});
+
 // Create Agent
 app.post('/api/admin/agents/create', requireAdmin, (req, res) => {
   const result = adminService.createAgent(req.body);
@@ -518,9 +524,10 @@ app.post('/api/wallet/deposit-request', (req, res) => {
     // Deduct agent float and award commission
     if (agent.balance >= num) {
       agent.balance -= num;
-      agent.totalDepositsHandled += num;
+      agent.totalDepositsHandled = (Number(agent.totalDepositsHandled) || 0) + num;
+      agent.totalDepositsCount = (Number(agent.totalDepositsCount) || 0) + 1;
       const commission = Math.round(num * (agent.commissionRate / 100));
-      agent.totalCommissionEarned += commission;
+      agent.totalCommissionEarned = (Number(agent.totalCommissionEarned) || 0) + commission;
       adminService.saveAgents();
     }
   }

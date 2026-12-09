@@ -624,22 +624,44 @@ export default function AgentPortal({ onExit }) {
         </div>
       </div>
 
-      {/* Float & Commission KPI Cards */}
-      <div className="p-3 grid grid-cols-2 gap-2.5 bg-[#140c2e] border-b border-[#251950]">
-        <div className="bg-[#1f1545] p-3 rounded-2xl border border-[#382677] shadow-md">
-          <span className="text-[10px] text-gray-400 uppercase font-semibold block">Available Float</span>
-          <div className="text-2xl font-black text-[#ffcc00] mt-0.5">
+      {/* 4 Agent Tracking KPI Cards */}
+      <div className="p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#140c2e] border-b border-[#251950]">
+        <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
+          <span className="text-[9px] text-gray-400 uppercase font-semibold block">Available Float</span>
+          <div className="text-xl font-black text-[#ffcc00] mt-0.5 font-mono">
             {agent.balance.toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
           </div>
-          <span className="text-[10px] text-gray-400">Used to top up players</span>
+          <span className="text-[9px] text-gray-500">Working balance</span>
         </div>
 
-        <div className="bg-[#1f1545] p-3 rounded-2xl border border-[#382677] shadow-md">
-          <span className="text-[10px] text-gray-400 uppercase font-semibold block">Total Commission</span>
-          <div className="text-2xl font-black text-green-400 mt-0.5">
+        <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
+          <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+            <span className="text-emerald-400">📥</span>
+            <span>Deposits Handled</span>
+          </span>
+          <div className="text-xl font-black text-emerald-400 mt-0.5 font-mono">
+            {(agent.totalDepositsHandled || 0).toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
+          </div>
+          <span className="text-[9px] text-emerald-300/80">{agent.totalDepositsCount || 0} deposits processed</span>
+        </div>
+
+        <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
+          <span className="text-[9px] text-gray-400 uppercase font-semibold block flex items-center gap-1">
+            <span className="text-cyan-400">📤</span>
+            <span>Withdrawals Paid</span>
+          </span>
+          <div className="text-xl font-black text-cyan-300 mt-0.5 font-mono">
+            {(agent.totalWithdrawalsHandled || 0).toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
+          </div>
+          <span className="text-[9px] text-cyan-300/80">{agent.totalWithdrawalsCount || 0} withdrawals paid</span>
+        </div>
+
+        <div className="bg-[#1f1545] p-2.5 rounded-2xl border border-[#382677] shadow-md">
+          <span className="text-[9px] text-gray-400 uppercase font-semibold block">Total Commission</span>
+          <div className="text-xl font-black text-green-400 mt-0.5 font-mono">
             {agent.totalCommissionEarned.toLocaleString()} <span className="text-xs font-normal text-gray-400">ETB</span>
           </div>
-          <span className="text-[10px] text-cyan-300 font-bold">{agent.commissionRate}% per deposit</span>
+          <span className="text-[9px] text-cyan-300 font-bold">{agent.commissionRate}% per deposit</span>
         </div>
       </div>
 
@@ -792,11 +814,23 @@ export default function AgentPortal({ onExit }) {
               </div>
             ) : (
               <div className="flex flex-col gap-2.5">
-                {pendingRequests.map((req) => (
+                {pendingRequests.map((req) => {
+                    const isBankPayment = req.railType === 'bank';
+                    const paymentMethod = req.bankName || req.provider || (isBankPayment ? 'Bank transfer' : 'Wallet transfer');
+                    return (
                   <div
                     key={req.id}
-                    className="bg-[#1e1445] p-3.5 rounded-2xl border border-yellow-500/30 flex flex-col gap-2.5 shadow-md"
+                    className={`bg-[#1e1445] p-3.5 rounded-2xl border flex flex-col gap-2.5 shadow-md ${isBankPayment ? 'border-sky-400/50' : 'border-violet-400/50'}`}
                   >
+                    <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${isBankPayment ? 'bg-sky-500/10' : 'bg-violet-500/10'}`}>
+                      <div>
+                        <span className={`block text-[9px] uppercase tracking-wider font-bold ${isBankPayment ? 'text-sky-300' : 'text-violet-300'}`}>Payment method</span>
+                        <span className="text-sm font-black text-white">{paymentMethod}</span>
+                      </div>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${isBankPayment ? 'bg-sky-400/15 text-sky-200' : 'bg-violet-400/15 text-violet-200'}`}>
+                        {isBankPayment ? 'BANK TRANSFER' : 'WALLET TRANSFER'}
+                      </span>
+                    </div>
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-xs font-black text-white">{req.username}</span>
@@ -813,8 +847,8 @@ export default function AgentPortal({ onExit }) {
 
                     <div className="bg-[#261a52] p-2.5 rounded-xl grid grid-cols-2 gap-1.5 text-[10px] text-gray-300">
                       <div>
-                        <span className="text-gray-400">Provider:</span>{' '}
-                        <span className="font-bold text-white uppercase">{req.provider}</span>
+                        <span className="text-gray-400">Payment reference:</span>{' '}
+                        <span className="font-mono font-bold text-yellow-200">{req.referenceCode || '--'}</span>
                       </div>
                       <div>
                         <span className="text-gray-400">Player Phone:</span>{' '}
@@ -846,7 +880,8 @@ export default function AgentPortal({ onExit }) {
                       </div>
                     </div>
                   </div>
-                ))}
+                    );
+                })}
               </div>
             )}
 
@@ -918,12 +953,23 @@ export default function AgentPortal({ onExit }) {
                   {pendingWithdrawals.map((req) => {
                     const cut = req.cutAmount !== undefined ? req.cutAmount : Math.round(req.amount * 0.10);
                     const netPayout = req.netPayout !== undefined ? req.netPayout : req.amount - cut;
+                    const isBankPayment = req.railType === 'bank';
+                    const paymentMethod = req.bankName || req.provider || (isBankPayment ? 'Bank transfer' : 'Wallet transfer');
 
                     return (
                       <div
                         key={req.id}
-                        className="bg-[#1e1445] p-3.5 rounded-2xl border border-green-500/30 flex flex-col gap-2.5 shadow-md"
+                        className={`bg-[#1e1445] p-3.5 rounded-2xl border flex flex-col gap-2.5 shadow-md ${isBankPayment ? 'border-sky-400/50' : 'border-green-500/30'}`}
                       >
+                        <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${isBankPayment ? 'bg-sky-500/10' : 'bg-green-500/10'}`}>
+                          <div>
+                            <span className={`block text-[9px] uppercase tracking-wider font-bold ${isBankPayment ? 'text-sky-300' : 'text-green-300'}`}>Payout method</span>
+                            <span className="text-sm font-black text-white">{paymentMethod}</span>
+                          </div>
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${isBankPayment ? 'bg-sky-400/15 text-sky-200' : 'bg-green-400/15 text-green-200'}`}>
+                            {isBankPayment ? 'BANK TRANSFER' : 'WALLET TRANSFER'}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between">
                           <div>
                             <span className="text-xs font-black text-white">{req.fullName || req.username}</span>
@@ -954,7 +1000,7 @@ export default function AgentPortal({ onExit }) {
                           <div className="col-span-3 border-t border-[#382675] pt-1.5 grid grid-cols-2 gap-1">
                             <div>
                               <span className="text-gray-400">Bank/Method:</span>{' '}
-                              <span className="font-bold text-white">{req.provider}</span>
+                              <span className="font-bold text-white">{paymentMethod}</span>
                             </div>
                             <div>
                               <span className="text-gray-400">Recipient Account:</span>{' '}
