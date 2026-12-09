@@ -37,8 +37,6 @@ export default function BankDepositModal({
 
   // Form State
   const [amount, setAmount] = useState('50');
-  const [senderRailType, setSenderRailType] = useState('');
-  const [senderProvider, setSenderProvider] = useState('');
   const [senderAccount, setSenderAccount] = useState('');
   const [senderName, setSenderName] = useState('');
   const [receiptRef, setReceiptRef] = useState('');
@@ -51,6 +49,8 @@ export default function BankDepositModal({
   const [errors, setErrors] = useState({});
 
   const playerId = user?.id || '';
+  const senderRailType = selectedBank?.railType || '';
+  const senderProvider = selectedBank?.name || '';
   const getAgentPaymentAccount = (agent, bank) => agent?.paymentAccounts?.[bank?.id];
 
   // Fetch Public Banks and Public Agents
@@ -120,8 +120,6 @@ export default function BankDepositModal({
   const handleOpenBankModal = (bank) => {
     setSelectedBank(bank);
     setAmount(String(bank.minAmount || 50));
-    setSenderRailType('');
-    setSenderProvider('');
     setSenderAccount('');
     setSenderName('');
     setReceiptRef('');
@@ -159,8 +157,6 @@ export default function BankDepositModal({
       }
       if (parsed.senderPhone && !senderAccount) {
         setSenderAccount(parsed.senderPhone);
-        setSenderRailType('wallet');
-        if (parsed.provider !== 'generic') setSenderProvider(parsed.provider === 'cbe' ? 'CBE Birr' : 'Telebirr');
       }
       if (errors.receiptRef) {
         setErrors((prev) => ({ ...prev, receiptRef: '' }));
@@ -189,8 +185,6 @@ export default function BankDepositModal({
 
     // Sender details describe how the player paid; they are independent of the selected receiving method.
     const cleanAccount = senderAccount.trim().replace(/\s+/g, '');
-    if (!senderRailType) errs.senderRailType = 'Choose whether you paid from a wallet or bank account.';
-    if (!senderProvider.trim()) errs.senderProvider = 'Enter the wallet or bank you paid from.';
     if (!senderName.trim()) errs.senderName = 'Enter the name shown on the sending account.';
     if (!cleanAccount) {
       errs.senderAccount = senderRailType === 'wallet'
@@ -232,7 +226,7 @@ export default function BankDepositModal({
           bankId: selectedBank.id,
           agentId: selectedAgent ? selectedAgent.id : undefined,
           senderRailType,
-          senderProvider: senderProvider.trim(),
+          senderProvider,
           senderAccount: senderAccount.trim(),
           senderName: senderName.trim(),
           receiptRef: receiptRef.trim() || `REF-${Math.floor(100000 + Math.random() * 900000)}`,
@@ -510,7 +504,7 @@ export default function BankDepositModal({
 
               {/* Green Warning Banner matching Screenshot 2 */}
               <div className="bg-[#2e7d32] text-white p-3 rounded-xl text-[11px] leading-relaxed font-semibold shadow-sm">
-                Send funds from any bank or wallet to the selected agent’s receiving details below. Then report the source account you paid from.
+                Transfer with the selected payment method to this agent’s account below, then enter your matching account details.
               </div>
 
               {/* Official Cashier Agent Selection & Availability */}
@@ -730,27 +724,11 @@ export default function BankDepositModal({
               {/* Player Phone / Account Number */}
               <div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-gray-600 mb-1">
-                  <label>How did you send the payment?</label>
+                  <label>{senderRailType === 'wallet' ? 'Your wallet details' : 'Your bank account details'}</label>
                 </div>
-                <select value={senderRailType} onChange={(e) => { setSenderRailType(e.target.value); setSenderProvider(''); setSenderAccount(''); setErrors((prev) => ({ ...prev, senderRailType: '', senderProvider: '', senderAccount: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 focus:border-green-600">
-                  <option value="">Choose source type</option>
-                  <option value="wallet">Mobile wallet (Telebirr, CBE Birr, etc.)</option>
-                  <option value="bank">Bank transfer</option>
-                </select>
-                {errors.senderRailType && (
-                  <div className="text-[11px] text-red-600 font-semibold mt-1 flex items-center gap-1 animate-fade-in">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{errors.senderRailType}</span>
-                  </div>
-                )}
                 {senderRailType && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                   <div>
-                    <label className="text-[10px] font-bold text-gray-600">Wallet or bank name</label>
-                    <input type="text" maxLength={80} placeholder={senderRailType === 'wallet' ? 'e.g. Telebirr or CBE Birr' : 'e.g. Commercial Bank of Ethiopia'} value={senderProvider} onChange={(e) => { setSenderProvider(e.target.value); if (errors.senderProvider) setErrors((prev) => ({ ...prev, senderProvider: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900" />
-                    {errors.senderProvider && <div className="text-[11px] text-red-600 mt-1">{errors.senderProvider}</div>}
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-bold text-gray-600">Sending account number</label>
+                    <label className="text-[10px] font-bold text-gray-600">{senderRailType === 'wallet' ? 'Wallet phone number' : 'Bank account number'}</label>
                     <input type="text" inputMode="numeric" autoComplete="off" maxLength={senderRailType === 'wallet' ? 13 : 18} placeholder={senderRailType === 'wallet' ? '09XXXXXXXX' : '8–18 digit bank account'} value={senderAccount} onChange={(e) => { setSenderAccount(e.target.value); if (errors.senderAccount) setErrors((prev) => ({ ...prev, senderAccount: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-xs text-gray-900" />
                     {errors.senderAccount && <div className="text-[11px] text-red-600 mt-1">{errors.senderAccount}</div>}
                   </div>
