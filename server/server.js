@@ -263,6 +263,10 @@ app.get('/api/admin/payments', requireAdmin, (req, res) => {
   res.json({ payments: adminService.getPayments({ status, type }) });
 });
 
+app.delete('/api/admin/payments/:id', requireAdmin, (req, res) => {
+  res.json(adminService.deletePayment(req.params.id));
+});
+
 // Approve Payment
 app.post('/api/admin/payments/:id/approve', requireAdmin, (req, res) => {
   const result = adminService.approvePayment(req.params.id);
@@ -346,6 +350,12 @@ app.post('/api/admin/agents/create', requireAdmin, (req, res) => {
   res.json(result);
 });
 
+app.delete('/api/admin/agents/:id', requireAdmin, (req, res) => {
+  const result = adminService.deleteAgent(req.params.id);
+  if (result.success) io.emit('agents_updated');
+  res.json(result);
+});
+
 // Top-up Agent Float
 app.post('/api/admin/agents/:id/credit', requireAdmin, (req, res) => {
   const { amount } = req.body;
@@ -417,6 +427,12 @@ app.put('/api/admin/banks/:id', requireAdmin, (req, res) => {
 // Admin add new bank
 app.post('/api/admin/banks', requireAdmin, (req, res) => {
   const result = bankService.addBank(req.body);
+  res.json(result);
+});
+
+app.delete('/api/admin/banks/:id', requireAdmin, (req, res) => {
+  const result = bankService.deleteBank(req.params.id);
+  if (result.success) adminService.removePaymentMethodFromAgents(req.params.id);
   res.json(result);
 });
 

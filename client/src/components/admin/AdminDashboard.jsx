@@ -84,6 +84,31 @@ function BankLogoPicker({ value, onChange }) {
   );
 }
 
+function getPaymentLogoText(bank) {
+  if (bank.logoText) return bank.logoText;
+  const logoType = String(bank.logoType || '').toLowerCase();
+  if (logoType === 'telebirr') return /fast/i.test(bank.name || '') ? 'telebirr fast' : 'telebirr';
+  if (logoType === 'cbe_birr') return 'CBE birr';
+  if (logoType === 'ebirr') return 'E-birr';
+  if (logoType === 'awash') return 'Awash Bank';
+  if (logoType === 'abyssinia') return 'Bank of Abyssinia';
+  if (logoType === 'coop') return 'COOP Bank';
+  if (logoType === 'cbe') return 'CBE Bank';
+  return bank.name || 'Payment';
+}
+
+function getPaymentLogoColor(bank) {
+  const logoType = String(bank.logoType || '').toLowerCase();
+  if (logoType === 'telebirr') return 'text-sky-700';
+  if (logoType === 'cbe_birr') return 'text-fuchsia-800';
+  if (logoType === 'ebirr') return 'text-emerald-700';
+  if (logoType === 'awash') return 'text-orange-700';
+  if (logoType === 'abyssinia') return 'text-amber-800';
+  if (logoType === 'coop') return 'text-green-800';
+  if (logoType === 'cbe') return 'text-indigo-800';
+  return 'text-gray-700';
+}
+
 export default function AdminDashboard({ onExit }) {
   const [token, setToken] = useState(localStorage.getItem('afro_admin_token') || '');
   const [pin, setPin] = useState('');
@@ -428,6 +453,19 @@ export default function AdminDashboard({ onExit }) {
     }
   };
 
+  const handleDeletePayment = async (tx) => {
+    if (tx.status === 'approved') return;
+    if (!window.confirm(`Delete this ${tx.status} ${tx.type} payment for ${tx.amount} ETB? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/admin/payments/${tx.id}`, { method: 'DELETE', headers: authHeaders });
+      const data = await res.json();
+      if (!data.success) return alert(data.error || 'Could not delete payment');
+      showNotification('Payment deleted');
+      fetchPayments();
+      fetchStats();
+    } catch (err) { alert('Failed to delete payment'); }
+  };
+
   // Manual Adjust Balance
   const handleConfirmAdjust = async () => {
     if (!adjustTargetUser) return;
@@ -498,7 +536,7 @@ export default function AdminDashboard({ onExit }) {
         });
         fetchAgents();
         fetchStats();
-      }
+      } else showNotification(data.error || 'Could not create agent');
     } catch (err) {}
   };
 
@@ -552,6 +590,30 @@ export default function AdminDashboard({ onExit }) {
         fetchAgents();
       }
     } catch (err) {}
+  };
+
+  const handleDeleteAgent = async (agent) => {
+    if (!window.confirm(`Delete agent ${agent.name}? Historical payment records will be retained.`)) return;
+    try {
+      const res = await fetch(`/api/admin/agents/${agent.id}`, { method: 'DELETE', headers: authHeaders });
+      const data = await res.json();
+      if (!data.success) return alert(data.error || 'Could not delete agent');
+      showNotification(`Agent ${agent.name} deleted`);
+      fetchAgents();
+      fetchStats();
+    } catch (err) { alert('Failed to delete agent'); }
+  };
+
+  const handleDeleteBank = async (bank) => {
+    if (!window.confirm(`Delete ${bank.name}? Players will no longer see it. Historical transactions will be retained.`)) return;
+    try {
+      const res = await fetch(`/api/admin/banks/${bank.id}`, { method: 'DELETE', headers: authHeaders });
+      const data = await res.json();
+      if (!data.success) return alert(data.error || 'Could not delete payment method');
+      showNotification(`${bank.name} deleted`);
+      fetchBanks();
+      fetchAgents();
+    } catch (err) { alert('Failed to delete payment method'); }
   };
 
   // Toggle Agent Availability (Online / Offline / Accepting Deposits)
@@ -1023,6 +1085,11 @@ export default function AdminDashboard({ onExit }) {
                           {tx.status} {tx.processedAt ? `(${tx.processedAt})` : ''} {tx.processedBy ? `by ${tx.processedBy}` : ''}
                         </span>
                       )}
+                      {tx.status !== 'approved' && <button
+                        onClick={() => handleDeletePayment(tx)}
+                        className="ml-2 inline-flex items-center gap-1 px-2 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold rounded-lg border border-rose-500/30"
+                        title="Delete this payment record"
+                      ><Trash2 className="w-3 h-3" /> Delete</button>}
                     </div>
                   </div>
                 ))}
@@ -1195,6 +1262,11 @@ export default function AdminDashboard({ onExit }) {
                                   {tx.processedBy || tx.status}
                                 </span>
                               )}
+                              {tx.status !== 'approved' && <button
+                                onClick={() => handleDeletePayment(tx)}
+                                className="ml-1 inline-flex items-center gap-1 px-2 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold text-xs rounded-lg border border-rose-500/30"
+                                title="Delete this payment record"
+                              ><Trash2 className="w-3 h-3" /> Delete</button>}
                             </td>
                           </tr>
                         );
@@ -1305,7 +1377,20 @@ export default function AdminDashboard({ onExit }) {
               </div>
 
               <button
-                onClick={() => setShowAddAgentModal(true)}
+                onClick={() => {
+                  const paymentAccounts = Object.fromEntries(
+                    banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).map((bank) => [bank.id, {
+                      channelId: bank.id,
+                      channelName: bank.name,
+                      railType: bank.railType || 'bank',
+                      enabled: true,
+                      accountNumber: '',
+                      recipientName: '',
+                    }])
+                  );
+                  setNewAgent({ ...newAgent, paymentAccounts });
+                  setShowAddAgentModal(true);
+                }}
                 className="flex items-center gap-1 px-3 py-1.5 bg-[#f05a28] hover:bg-[#ff6838] text-white text-xs font-bold rounded-xl shadow transition active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -1513,6 +1598,11 @@ export default function AdminDashboard({ onExit }) {
                       >
                         {ag.status === 'active' ? 'Deactivate' : 'Activate'}
                       </button>
+                      <button
+                        onClick={() => handleDeleteAgent(ag)}
+                        className="px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold rounded-lg border border-rose-500/30 transition flex items-center gap-1"
+                        title="Delete agent"
+                      ><Trash2 className="w-3 h-3" /> Delete</button>
                     </div>
                   </div>
                 </div>
@@ -2159,8 +2249,15 @@ export default function AdminDashboard({ onExit }) {
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-sm font-black text-white border border-white/20">
-                          {bank.logoUrl ? <img src={bank.logoUrl} alt={`${bank.name} logo`} className="w-full h-full object-contain rounded-xl bg-white" /> : bank.logoText || '🏦'}
+                        <div className="w-24 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center px-2 border border-white/20 overflow-hidden">
+                          {bank.logoUrl ? (
+                            <img src={bank.logoUrl} alt={`${bank.name} logo`} className="w-full h-full object-contain" />
+                          ) : (
+                            <span className={`flex items-center gap-1.5 text-[10px] leading-tight font-black text-center ${getPaymentLogoColor(bank)}`}>
+                              <span className="w-2 h-2 rounded-full bg-current shrink-0" aria-hidden="true" />
+                              <span>{getPaymentLogoText(bank)}</span>
+                            </span>
+                          )}
                         </div>
                         <div>
                           <div className="text-xs font-black text-white flex items-center gap-2">
@@ -2206,6 +2303,11 @@ export default function AdminDashboard({ onExit }) {
                         >
                           {bank.enabled ? 'Disable' : 'Enable'}
                         </button>
+                        <button
+                          onClick={() => handleDeleteBank(bank)}
+                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-rose-500/30 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 transition flex items-center gap-1"
+                          title="Delete payment method"
+                        ><Trash2 className="w-3 h-3" /> Delete</button>
                       </div>
                     </div>
 
@@ -2347,9 +2449,9 @@ export default function AdminDashboard({ onExit }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-semibold">Phone (Telebirr)</label>
+                  <label className="text-[10px] text-gray-400 uppercase font-semibold">Agent Phone</label>
                   <input
                     type="text"
                     required
@@ -2359,39 +2461,29 @@ export default function AdminDashboard({ onExit }) {
                     className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
                   />
                 </div>
-                <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-semibold">Bank Name</label>
-                  <input
-                    type="text"
-                    placeholder="CBE or Telebirr"
-                    value={newAgent.bankName}
-                    onChange={(e) => setNewAgent({ ...newAgent, bankName: e.target.value })}
-                    className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                  />
+                <div className="flex items-end text-[10px] text-gray-400">Used for agent contact only</div>
+              </div>
+
+              <div className="rounded-xl border border-[#3c2980] bg-[#211747] p-3">
+                <div className="mb-2">
+                  <div className="text-[10px] text-white uppercase font-bold">Agent payment accounts</div>
+                  <p className="text-[10px] text-gray-400 mt-1">Add this agent’s own account for each active bank or wallet.</p>
                 </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 uppercase font-semibold">Bank Account Number</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 1000192837461 or 0911..."
-                  value={newAgent.accountNumber}
-                  onChange={(e) => setNewAgent({ ...newAgent, accountNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 uppercase font-semibold">Account Recipient Name (የባለቤት ስም)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Abel Haftom Gebremichael"
-                  value={newAgent.recipientName || ''}
-                  onChange={(e) => setNewAgent({ ...newAgent, recipientName: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                />
+                <div className="flex flex-col gap-2 max-h-52 overflow-y-auto pr-1">
+                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).map((bank) => {
+                    const account = newAgent.paymentAccounts?.[bank.id] || {};
+                    return <div key={bank.id} className="rounded-lg border border-[#3c2980] p-2">
+                      <div className="text-xs font-bold text-white mb-1">{bank.name} <span className="text-[9px] text-gray-400">({bank.railType === 'wallet' ? 'Wallet' : 'Bank'})</span></div>
+                      <input type="text" required placeholder={bank.railType === 'wallet' ? 'Wallet phone number' : 'Bank account number'} value={account.accountNumber || ''}
+                        onChange={(e) => setNewAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, accountNumber: e.target.value } } }))}
+                        className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white mb-1" />
+                      <input type="text" required placeholder="Account holder name" value={account.recipientName || ''}
+                        onChange={(e) => setNewAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, recipientName: e.target.value } } }))}
+                        className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white" />
+                    </div>;
+                  })}
+                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).length === 0 && <p className="text-xs text-amber-300">No active bank or wallet payment methods. Activate one before adding an agent.</p>}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

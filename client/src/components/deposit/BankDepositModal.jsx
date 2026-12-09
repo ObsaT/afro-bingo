@@ -47,6 +47,7 @@ export default function BankDepositModal({
   const [errors, setErrors] = useState({});
 
   const playerId = user?.id || '';
+  const getAgentPaymentAccount = (agent, bank) => agent?.paymentAccounts?.[bank?.id];
 
   // Fetch Public Banks and Public Agents
   useEffect(() => {
@@ -123,8 +124,11 @@ export default function BankDepositModal({
     setFeedback(null);
     setErrors({});
 
-    // Pick best available agent for this bank or first available online agent
-    const onlineAgents = agents.filter((a) => a.isAvailable !== false);
+    // Only offer agents with an account configured for this exact payment method.
+    const onlineAgents = agents.filter((a) => {
+      const account = getAgentPaymentAccount(a, bank);
+      return a.isAvailable !== false && account?.enabled !== false && Boolean(account?.accountNumber);
+    });
     let bestAgent = onlineAgents.find(
       (a) =>
         a.telegramUsername?.toLowerCase() === bank.agentTelegram?.toLowerCase() || a.id === bank.agentId
@@ -537,7 +541,10 @@ export default function BankDepositModal({
 
                 {/* Available Online Cashier Agents Selector (Offline agents are strictly hidden) */}
                 {(() => {
-                  const onlineAgents = agents.filter((ag) => ag.isAvailable !== false);
+                  const onlineAgents = agents.filter((ag) => {
+                    const account = getAgentPaymentAccount(ag, selectedBank);
+                    return ag.isAvailable !== false && account?.enabled !== false && Boolean(account?.accountNumber);
+                  });
                   if (onlineAgents.length === 0) {
                     return (
                       <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs font-bold flex items-start gap-2">
@@ -575,7 +582,7 @@ export default function BankDepositModal({
                                 </span>
                               </div>
                               <div className="text-[10px] text-gray-500 font-mono mt-0.5">
-                                {ag.phone} • {ag.recipientName || ag.name}
+                                {ag.phone} • {getAgentPaymentAccount(ag, selectedBank)?.recipientName || ag.name}
                               </div>
                             </div>
 
@@ -596,21 +603,24 @@ export default function BankDepositModal({
                 })()}
               </div>
 
-              {/* Recipient Account Number with Copy */}
+              {/* Recipient Account Number for selected agent and payment method */}
+              {(() => {
+                const selectedAccount = getAgentPaymentAccount(selectedAgent, selectedBank);
+                return <>
               <div className="flex items-center justify-between bg-gray-50 p-2.5 rounded-xl border border-gray-200">
                 <div>
                   <div className="text-[10px] text-gray-500 font-bold">
                     {selectedAgent?.name || selectedBank.name} ሂሳብ ቁጥር (Account):
                   </div>
                   <div className="text-sm font-black font-mono text-gray-900 mt-0.5">
-                    {selectedAgent?.accountNumber || selectedBank.accountNumber}
+                    {selectedAccount?.accountNumber || 'Choose an available agent'}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
                     copyToClipboard(
-                      selectedAgent?.accountNumber || selectedBank.accountNumber,
+                      selectedAccount?.accountNumber || '',
                       'accNumber'
                     )
                   }
@@ -630,14 +640,14 @@ export default function BankDepositModal({
                 <div>
                   <div className="text-[10px] text-gray-500 font-bold">የተቀባይ ስም (Recipient Name):</div>
                   <div className="text-xs font-black text-gray-900 mt-0.5">
-                    {selectedAgent?.recipientName || selectedBank.recipientName}
+                    {selectedAccount?.recipientName || selectedAgent?.name || '—'}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
                     copyToClipboard(
-                      selectedAgent?.recipientName || selectedBank.recipientName,
+                      selectedAccount?.recipientName || selectedAgent?.name || '',
                       'recName'
                     )
                   }
@@ -651,6 +661,8 @@ export default function BankDepositModal({
                   <span>{copiedField === 'recName' ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
+                </>;
+              })()}
 
               {/* NO AVAILABLE AGENT WARNING */}
               {(!selectedAgent || selectedAgent.isAvailable === false) && (

@@ -422,6 +422,14 @@ class BankService {
     this.saveBanks();
     return { success: true, bank };
   }
+
+  deleteBank(bankId) {
+    const index = this.banks.findIndex((bank) => bank.id === bankId);
+    if (index < 0) return { success: false, error: 'Payment method not found' };
+    const [bank] = this.banks.splice(index, 1);
+    this.saveBanks();
+    return { success: true, bank };
+  }
 }
 
 module.exports = BankService;

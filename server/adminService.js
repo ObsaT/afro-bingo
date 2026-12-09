@@ -729,6 +729,39 @@ class AdminService {
     }));
   }
 
+  deletePayment(txId) {
+    const index = this.transactions.findIndex((tx) => tx.id === txId);
+    if (index < 0) return { success: false, error: 'Payment not found' };
+    if (this.transactions[index].status === 'approved') {
+      return { success: false, error: 'Approved payments are locked to preserve wallet and audit history.' };
+    }
+    this.transactions.splice(index, 1);
+    this.saveTransactions();
+    return { success: true };
+  }
+
+  deleteAgent(agentId) {
+    const index = this.agents.findIndex((agent) => agent.id === agentId);
+    if (index < 0) return { success: false, error: 'Agent not found' };
+    const pending = this.transactions.some((tx) => tx.agentId === agentId && tx.status === 'pending');
+    if (pending) return { success: false, error: 'This agent has pending payments. Resolve them before deleting the agent.' };
+    this.agents.splice(index, 1);
+    this.saveAgents();
+    return { success: true };
+  }
+
+  removePaymentMethodFromAgents(methodId) {
+    let changed = false;
+    this.agents.forEach((agent) => {
+      if (agent.paymentAccounts && Object.prototype.hasOwnProperty.call(agent.paymentAccounts, methodId)) {
+        delete agent.paymentAccounts[methodId];
+        changed = true;
+      }
+    });
+    if (changed) this.saveAgents();
+    return { success: true };
+  }
+
   approvePayment(txId, processedBy = 'Admin') {
     const tx = this.transactions.find((t) => t.id === txId);
     if (!tx) return { success: false, error: 'Transaction not found' };
@@ -1027,6 +1060,22 @@ class AdminService {
   }
 
   createAgent(agentData) {
+    const activeDepositBanks = (this.bankService?.banks || []).filter(
+      (bank) => bank.enabled !== false && bank.allowDeposit !== false
+    );
+    const suppliedAccounts = agentData.paymentAccounts && typeof agentData.paymentAccounts === 'object'
+      ? agentData.paymentAccounts
+      : {};
+    for (const bank of activeDepositBanks) {
+      const account = suppliedAccounts[bank.id];
+      if (!account?.accountNumber || !String(account.recipientName || '').trim()) {
+        return { success: false, error: `Add an account number and account holder for ${bank.name}.` };
+      }
+      const validation = this.bankService?.validateAccountForRail(
+        bank.railType || 'bank', account.accountNumber, bank.name
+      );
+      if (validation && !validation.valid) return { success: false, error: validation.error };
+    }
     const draft = {
       id: 'agent_' + (Date.now().toString().slice(-4)),
       name: agentData.name,
@@ -1038,7 +1087,7 @@ class AdminService {
       pin: agentData.pin || '1234',
       commissionRate: parseFloat(agentData.commissionRate) || 7,
       balance: parseInt(agentData.initialFloat) || 1000,
-      paymentAccounts: agentData.paymentAccounts || {},
+      paymentAccounts: suppliedAccounts,
       totalPlayersOnboarded: 0,
       totalDepositsHandled: 0,
       totalDepositsCount: 0,
