@@ -17,41 +17,30 @@ class AdminService {
     this.withdrawalCutPercent = Number(savedWithdrawalCut ?? 10);
     if (savedWithdrawalCut === undefined) database.setSetting('withdrawal_cut_percent', this.withdrawalCutPercent);
 
-    this.dataDir = path.join(__dirname, 'data');
-    this.txFile = path.join(this.dataDir, 'transactions.json');
-    this.receiptsFile = path.join(this.dataDir, 'verified_receipts.json');
-
-    // Ensure data directory exists
+    // Import legacy JSON data once, then use SQLite for every subsequent write.
+    this.transactions = database.getSetting('transactions');
     try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-    } catch (e) {}
-
-    // Load Transactions from disk (persistent - never lost on server restart!)
-    this.transactions = [];
-    try {
-      if (fs.existsSync(this.txFile)) {
-        this.transactions = JSON.parse(fs.readFileSync(this.txFile, 'utf8'));
-      } else {
-        // No fake data! Real transactions only.
-        this.transactions = [];
-        this.saveTransactions();
+      if (this.transactions === undefined) {
+        const legacyFile = path.join(__dirname, 'data', 'transactions.json');
+        this.transactions = fs.existsSync(legacyFile) ? JSON.parse(fs.readFileSync(legacyFile, 'utf8')) : [];
+        if (!Array.isArray(this.transactions)) this.transactions = [];
+        database.setSetting('transactions', this.transactions);
       }
     } catch (e) {
+      console.error('Error loading transactions:', e);
       this.transactions = [];
     }
 
-    // Load Verified Incoming SMS Receipts from disk
-    this.verifiedReceipts = [];
+    this.verifiedReceipts = database.getSetting('verified_receipts');
     try {
-      if (fs.existsSync(this.receiptsFile)) {
-        this.verifiedReceipts = JSON.parse(fs.readFileSync(this.receiptsFile, 'utf8'));
-      } else {
-        this.verifiedReceipts = [];
-        this.saveVerifiedReceipts();
+      if (this.verifiedReceipts === undefined) {
+        const legacyFile = path.join(__dirname, 'data', 'verified_receipts.json');
+        this.verifiedReceipts = fs.existsSync(legacyFile) ? JSON.parse(fs.readFileSync(legacyFile, 'utf8')) : [];
+        if (!Array.isArray(this.verifiedReceipts)) this.verifiedReceipts = [];
+        database.setSetting('verified_receipts', this.verifiedReceipts);
       }
     } catch (e) {
+      console.error('Error loading verified receipts:', e);
       this.verifiedReceipts = [];
     }
 
@@ -211,12 +200,9 @@ class AdminService {
 
   saveTransactions() {
     try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-      fs.writeFileSync(this.txFile, JSON.stringify(this.transactions, null, 2), 'utf8');
+      database.setSetting('transactions', this.transactions);
     } catch (e) {
-      console.error('Failed to save transactions to disk:', e);
+      console.error('Failed to save transactions to database:', e);
     }
   }
 
@@ -226,12 +212,9 @@ class AdminService {
 
   saveVerifiedReceipts() {
     try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-      fs.writeFileSync(this.receiptsFile, JSON.stringify(this.verifiedReceipts, null, 2), 'utf8');
+      database.setSetting('verified_receipts', this.verifiedReceipts);
     } catch (e) {
-      console.error('Failed to save verified receipts to disk:', e);
+      console.error('Failed to save verified receipts to database:', e);
     }
   }
 

@@ -106,15 +106,15 @@ class BingoGameEngine {
 
   loadUsers() {
     try {
-      if (fs.existsSync(USERS_FILE)) {
+      let list = database.getSetting('users');
+      if (list === undefined && fs.existsSync(USERS_FILE)) {
         const raw = fs.readFileSync(USERS_FILE, 'utf8');
-        const list = JSON.parse(raw);
-        if (Array.isArray(list)) {
-          list.forEach((u) => {
-            if (u && u.id) this.users.set(String(u.id), u);
-          });
-        }
+        list = JSON.parse(raw);
+        if (Array.isArray(list)) database.setSetting('users', list);
       }
+      if (Array.isArray(list)) list.forEach((u) => {
+        if (u && u.id) this.users.set(String(u.id), u);
+      });
     } catch (e) {
       console.error('Error loading users:', e);
     }
@@ -122,14 +122,10 @@ class BingoGameEngine {
 
   saveUsers() {
     try {
-      const dataDir = path.dirname(USERS_FILE);
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-      }
       const list = Array.from(this.users.values());
-      fs.writeFileSync(USERS_FILE, JSON.stringify(list, null, 2), 'utf8');
+      database.setSetting('users', list);
     } catch (e) {
-      console.error('Error saving users:', e);
+      console.error('Error saving users to database:', e);
     }
   }
 

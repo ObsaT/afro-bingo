@@ -19,7 +19,7 @@ This repository includes a `render.yaml` blueprint and is 100% pre-configured fo
    - **Branch:** `main`
    - **Build Command:** `npm install && npm run build`
    - **Start Command:** `npm start`
-   - **Instance Type:** `Free`
+   - **Instance Type:** `Starter` (required for persistent disks)
 5. Add the **Environment Variables** in the Render settings:
    - `TELEGRAM_BOT_TOKEN` = *(Your bot token from @BotFather)*
    - `MINI_APP_URL` = `https://<your-service-name>.onrender.com` *(e.g. `https://afro-bingo.onrender.com`)*
@@ -30,7 +30,7 @@ This repository includes a `render.yaml` blueprint and is 100% pre-configured fo
 
 ### Persistent settings database
 
-Game rules, support and bonus settings, payment methods, and the withdrawal cut are stored in SQLite at `server/data/app.sqlite`. Set `DATABASE_PATH` to choose a different database location. On Render, attach persistent storage mounted at `/var/data` and set `DATABASE_PATH=/var/data/app.sqlite`; Render's default filesystem is ephemeral, so database changes are lost when the service restarts or redeploys without a persistent disk.
+Game rules, support and bonus settings, payment methods, agents, users, transactions, and verified receipts are stored in SQLite. The Render blueprint provisions a 1 GB persistent disk at `/var/data` and sets `DATABASE_PATH=/var/data/app.sqlite`. Persistent disks require a paid Render web service; the default filesystem on Render is ephemeral. Existing JSON users, transactions, and receipts are imported into SQLite once when their corresponding database records are absent.
 
 ---
 

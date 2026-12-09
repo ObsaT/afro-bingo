@@ -6,6 +6,16 @@ const defaultPath = path.join(__dirname, 'data', 'app.sqlite');
 const databasePath = path.resolve(process.env.DATABASE_PATH || defaultPath);
 fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
+// When enabling a persistent mount, preserve an existing local SQLite database
+// on the first boot if the mounted path is still empty.
+if (process.env.DATABASE_PATH && databasePath !== path.resolve(defaultPath) && !fs.existsSync(databasePath) && fs.existsSync(defaultPath)) {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const source = `${defaultPath}${suffix}`;
+    if (fs.existsSync(source)) fs.copyFileSync(source, `${databasePath}${suffix}`);
+  }
+  console.info(`Migrated existing SQLite database to ${databasePath}`);
+}
+
 const db = new DatabaseSync(databasePath);
 db.exec(`
   PRAGMA journal_mode = WAL;
