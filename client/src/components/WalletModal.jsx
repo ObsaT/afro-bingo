@@ -120,6 +120,7 @@ export default function WalletModal({
         {walletTab === 'deposit' && (
           <BankDepositModal
             user={user}
+            supportSettings={supportSettings}
             onClose={onClose}
             onSuccess={() => {
               setFeedback('Deposit submitted! Agent will credit your balance.');

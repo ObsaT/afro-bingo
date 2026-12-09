@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { playDepositAlertSound, playWithdrawalAlertSound } from '../../utils/audio';
 import {
@@ -137,18 +137,20 @@ export default function AdminDashboard({ onExit }) {
   const [adjustNote, setAdjustNote] = useState('');
 
   const [showAddAgentModal, setShowAddAgentModal] = useState(false);
+  const [creatingAgent, setCreatingAgent] = useState(false);
+  const creatingAgentRef = useRef(false);
   const [showEditAgentModal, setShowEditAgentModal] = useState(false);
   const [editingAgent, setEditingAgent] = useState(null);
   const [newAgent, setNewAgent] = useState({
     name: '',
     phone: '',
-    bankName: 'Telebirr & CBE',
+    bankName: '',
     accountNumber: '',
     recipientName: '',
     telegramUsername: '',
-    commissionRate: '7',
-    initialFloat: '2000',
-    pin: '1234',
+    commissionRate: '',
+    initialFloat: '',
+    pin: '',
     isAvailable: true,
   });
 
@@ -179,13 +181,11 @@ export default function AdminDashboard({ onExit }) {
     amharicName: '',
     railType: 'wallet',
     category: 'RECOMMENDED',
-    accountNumber: '',
-    recipientName: '',
     logoUrl: '',
     minAmount: 50,
     maxAmount: 25000,
     bonusBadge: '',
-    agentTelegram: 'afro_bingo_cashier',
+    agentTelegram: '',
     enabled: true,
   });
 
@@ -371,8 +371,8 @@ export default function AdminDashboard({ onExit }) {
 
   const handleAddBank = async (e) => {
     e.preventDefault();
-    if (!newBank.name || !newBank.accountNumber) {
-      alert('Bank name and account number are required');
+    if (!newBank.name?.trim()) {
+      alert('Payment method name is required');
       return;
     }
     try {
@@ -391,13 +391,11 @@ export default function AdminDashboard({ onExit }) {
           amharicName: '',
           railType: 'wallet',
           category: 'RECOMMENDED',
-          accountNumber: '',
-          recipientName: '',
           logoUrl: '',
           minAmount: 50,
           maxAmount: 25000,
           bonusBadge: '',
-          agentTelegram: 'afro_bingo_cashier',
+          agentTelegram: '',
           enabled: true,
         });
         fetchBanks();
@@ -514,6 +512,9 @@ export default function AdminDashboard({ onExit }) {
   // Create Agent
   const handleCreateAgent = async (e) => {
     e.preventDefault();
+    if (creatingAgentRef.current) return;
+    creatingAgentRef.current = true;
+    setCreatingAgent(true);
     try {
       const res = await fetch('/api/admin/agents/create', {
         method: 'POST',
@@ -527,17 +528,22 @@ export default function AdminDashboard({ onExit }) {
         setNewAgent({
           name: '',
           phone: '',
-          bankName: 'Telebirr & CBE',
+          bankName: '',
           accountNumber: '',
           telegramUsername: '',
-          commissionRate: '7',
-          initialFloat: '2000',
-          pin: '1234',
+          commissionRate: '',
+          initialFloat: '',
+          pin: '',
         });
         fetchAgents();
         fetchStats();
       } else showNotification(data.error || 'Could not create agent');
-    } catch (err) {}
+    } catch (err) {
+      showNotification('Could not create agent. Please try again.');
+    } finally {
+      creatingAgentRef.current = false;
+      setCreatingAgent(false);
+    }
   };
 
   // Update Existing Agent
@@ -1234,7 +1240,7 @@ export default function AdminDashboard({ onExit }) {
 
                             <td className="py-3 px-3">
                               <span className="text-xs text-purple-300 font-bold block">{tx.agentName || 'Bole Agent'}</span>
-                              <span className="text-[10px] text-gray-400">@{tx.agentTelegram || 'bole_afro_agent'}</span>
+                              <span className="text-[10px] text-gray-400">{tx.agentTelegram ? `@${tx.agentTelegram}` : 'No Telegram account'}</span>
                             </td>
 
                             <td className="py-3 px-3 text-center">
@@ -1391,7 +1397,7 @@ export default function AdminDashboard({ onExit }) {
                   setNewAgent({ ...newAgent, paymentAccounts });
                   setShowAddAgentModal(true);
                 }}
-                className="flex items-center gap-1 px-3 py-1.5 bg-[#f05a28] hover:bg-[#ff6838] text-white text-xs font-bold rounded-xl shadow transition active:scale-95"
+                className="min-h-10 shrink-0 flex items-center justify-center gap-1 px-3 py-2 bg-[#f05a28] hover:bg-[#ff6838] text-white text-xs font-bold rounded-xl shadow transition active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Agent</span>
@@ -1487,7 +1493,7 @@ export default function AdminDashboard({ onExit }) {
                         🏦 {ag.bankName}: <span className="font-mono text-white">{ag.accountNumber}</span>
                       </div>
                       <div className="text-[10px] text-cyan-400">
-                        💬 Telegram: @{ag.telegramUsername} | 🔑 PIN: {ag.pin || '1234'}
+                        💬 Telegram: {ag.telegramUsername ? `@${ag.telegramUsername}` : 'Not set'}
                       </div>
                     </div>
 
@@ -1546,21 +1552,21 @@ export default function AdminDashboard({ onExit }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 border-t border-[#291d57] text-[10px]">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#291d57] text-[10px]">
                     {/* Track Ledger Action */}
                     <button
                       onClick={() => handleViewAgentLedger(ag)}
-                      className="px-2.5 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold rounded-lg shadow transition active:scale-95 flex items-center gap-1"
+                      className="min-h-10 w-full sm:w-auto justify-center px-2.5 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold rounded-lg shadow transition active:scale-95 flex items-center gap-1"
                       title="Inspect detailed deposit and withdrawal ledger for this agent"
                     >
                       <Activity className="w-3 h-3" />
                       <span>Track Ledger (ዝርዝር ይመልከቱ)</span>
                     </button>
 
-                    <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2 w-full sm:w-auto">
                       <button
                         onClick={() => handleToggleAgentAvailability(ag.id, ag.isAvailable)}
-                        className={`px-2.5 py-1 font-bold rounded-lg border transition flex items-center gap-1 ${
+                        className={`min-h-10 justify-center px-2.5 py-1 font-bold rounded-lg border transition flex items-center gap-1 ${
                           ag.isAvailable !== false
                             ? 'bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border-rose-500/30'
                             : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/30'
@@ -1576,7 +1582,7 @@ export default function AdminDashboard({ onExit }) {
                           setEditingAgent({ ...ag });
                           setShowEditAgentModal(true);
                         }}
-                        className="px-2.5 py-1 bg-[#251950] hover:bg-[#342470] text-cyan-300 font-bold rounded-lg border border-[#3b287d] transition flex items-center gap-1"
+                        className="min-h-10 justify-center px-2.5 py-1 bg-[#251950] hover:bg-[#342470] text-cyan-300 font-bold rounded-lg border border-[#3b287d] transition flex items-center gap-1"
                       >
                         <Edit2 className="w-3 h-3" />
                         <span>Edit</span>
@@ -1587,20 +1593,20 @@ export default function AdminDashboard({ onExit }) {
                           setSelectedAgent(ag);
                           setShowAgentFloatModal(true);
                         }}
-                        className="px-2.5 py-1 bg-green-600/30 hover:bg-green-600/40 text-green-300 font-bold rounded-lg border border-green-500/40 transition active:scale-95"
+                        className="min-h-10 px-2.5 py-1 bg-green-600/30 hover:bg-green-600/40 text-green-300 font-bold rounded-lg border border-green-500/40 transition active:scale-95"
                       >
                         + Float
                       </button>
 
                       <button
                         onClick={() => handleToggleAgent(ag.id)}
-                        className="px-2.5 py-1 bg-[#251950] hover:bg-[#342470] text-gray-300 font-bold rounded-lg border border-[#3b287d] transition"
+                        className="min-h-10 px-2.5 py-1 bg-[#251950] hover:bg-[#342470] text-gray-300 font-bold rounded-lg border border-[#3b287d] transition"
                       >
                         {ag.status === 'active' ? 'Deactivate' : 'Activate'}
                       </button>
                       <button
                         onClick={() => handleDeleteAgent(ag)}
-                        className="px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold rounded-lg border border-rose-500/30 transition flex items-center gap-1"
+                        className="min-h-10 justify-center px-2.5 py-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold rounded-lg border border-rose-500/30 transition flex items-center gap-1"
                         title="Delete agent"
                       ><Trash2 className="w-3 h-3" /> Delete</button>
                     </div>
@@ -2311,19 +2317,12 @@ export default function AdminDashboard({ onExit }) {
                       </div>
                     </div>
 
-                    {/* Bank Account and Recipient info */}
+                    {/* Agent accounts are configured individually on each agent profile. */}
                     <div className="grid grid-cols-2 gap-2 bg-[#1b123d] p-2.5 rounded-xl text-[10px]">
-                      <div>
-                        <span className="text-gray-400 block font-semibold">የሂሳብ ቁጥር (Account Number):</span>
-                        <span className="font-mono font-bold text-yellow-300 select-all">{bank.accountNumber}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-400 block font-semibold">የተቀባይ ስም (Recipient Name):</span>
-                        <span className="font-bold text-white truncate block">{bank.recipientName}</span>
-                      </div>
+                      <div className="col-span-2 text-gray-400">Agent account details are set separately for each agent in the agent profile.</div>
                       <div>
                         <span className="text-gray-400 block font-semibold">Deposit Agent:</span>
-                        <span className="text-cyan-400 font-bold">@{bank.agentTelegram}</span>
+                        <span className="text-cyan-400 font-bold">{bank.agentTelegram ? `@${bank.agentTelegram}` : 'Not assigned'}</span>
                       </div>
                       <div>
                         <span className="text-gray-400 block font-semibold">Min / Max Deposit:</span>
@@ -2342,7 +2341,7 @@ export default function AdminDashboard({ onExit }) {
                       <div>
                         <span className="text-gray-400 block font-semibold">Withdrawal Cashier:</span>
                         <span className="text-purple-300 font-bold">
-                          @{bank.withdrawalAgentTelegram || bank.agentTelegram}
+                          {bank.withdrawalAgentTelegram || bank.agentTelegram ? `@${bank.withdrawalAgentTelegram || bank.agentTelegram}` : 'Not assigned'}
                         </span>
                       </div>
                     </div>
@@ -2433,7 +2432,7 @@ export default function AdminDashboard({ onExit }) {
       {/* --- MODAL: Add Agent --- */}
       {showAddAgentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm bg-[#1b123d] p-5 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col gap-3">
+          <div className="w-full max-w-lg max-h-[95dvh] overflow-y-auto bg-[#1b123d] p-4 sm:p-5 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col gap-3">
             <h3 className="text-sm font-black text-white">Create New Agent Account</h3>
 
             <form onSubmit={handleCreateAgent} className="flex flex-col gap-2.5">
@@ -2501,7 +2500,9 @@ export default function AdminDashboard({ onExit }) {
                   <label className="text-[10px] text-gray-400 uppercase font-semibold">Agent PIN</label>
                   <input
                     type="password"
-                    placeholder="1234"
+                    required
+                    minLength={4}
+                    placeholder="Set agent PIN"
                     value={newAgent.pin}
                     onChange={(e) => setNewAgent({ ...newAgent, pin: e.target.value })}
                     className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
@@ -2514,6 +2515,9 @@ export default function AdminDashboard({ onExit }) {
                   <label className="text-[10px] text-gray-400 uppercase font-semibold">Commission %</label>
                   <input
                     type="number"
+                    required
+                    min="0"
+                    max="100"
                     value={newAgent.commissionRate}
                     onChange={(e) => setNewAgent({ ...newAgent, commissionRate: e.target.value })}
                     className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
@@ -2523,6 +2527,8 @@ export default function AdminDashboard({ onExit }) {
                   <label className="text-[10px] text-gray-400 uppercase font-semibold">Initial Float (ETB)</label>
                   <input
                     type="number"
+                    required
+                    min="0"
                     value={newAgent.initialFloat}
                     onChange={(e) => setNewAgent({ ...newAgent, initialFloat: e.target.value })}
                     className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
@@ -2533,16 +2539,18 @@ export default function AdminDashboard({ onExit }) {
               <div className="flex items-center gap-2 mt-2">
                 <button
                   type="button"
+                  disabled={creatingAgent}
                   onClick={() => setShowAddAgentModal(false)}
-                  className="flex-1 py-2 bg-[#251950] text-gray-300 text-xs font-bold rounded-xl"
+                  className="min-h-11 flex-1 py-2 bg-[#251950] text-gray-300 text-xs font-bold rounded-xl disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 bg-[#f05a28] text-white text-xs font-bold rounded-xl shadow"
+                  disabled={creatingAgent || !banks.some((bank) => bank.enabled !== false && bank.allowDeposit !== false)}
+                  className="min-h-11 flex-1 py-2 bg-[#f05a28] text-white text-xs font-bold rounded-xl shadow disabled:opacity-60 disabled:cursor-wait"
                 >
-                  Create Agent
+                  {creatingAgent ? 'Creating…' : !banks.some((bank) => bank.enabled !== false && bank.allowDeposit !== false) ? 'Add a payment method first' : 'Create Agent'}
                 </button>
               </div>
             </form>
@@ -2553,7 +2561,7 @@ export default function AdminDashboard({ onExit }) {
       {/* --- MODAL: Edit Agent --- */}
       {showEditAgentModal && editingAgent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm bg-[#1b123d] p-5 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col gap-3">
+          <div className="w-full max-w-lg max-h-[95dvh] overflow-y-auto bg-[#1b123d] p-4 sm:p-5 rounded-3xl border border-[#3b287d] shadow-2xl flex flex-col gap-3">
             <h3 className="text-sm font-black text-white">Edit Agent Profile</h3>
 
             <form onSubmit={handleUpdateAgent} className="flex flex-col gap-2.5">
@@ -2568,48 +2576,37 @@ export default function AdminDashboard({ onExit }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-semibold">Phone Number</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingAgent.phone}
-                    onChange={(e) => setEditingAgent({ ...editingAgent, phone: e.target.value })}
-                    className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-semibold">Bank Name</label>
-                  <input
-                    type="text"
-                    value={editingAgent.bankName}
-                    onChange={(e) => setEditingAgent({ ...editingAgent, bankName: e.target.value })}
-                    className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="text-[10px] text-gray-400 uppercase font-semibold">Bank / Acc Number</label>
+                <label className="text-[10px] text-gray-400 uppercase font-semibold">Phone Number</label>
                 <input
                   type="text"
                   required
-                  value={editingAgent.accountNumber}
-                  onChange={(e) => setEditingAgent({ ...editingAgent, accountNumber: e.target.value })}
+                  value={editingAgent.phone}
+                  onChange={(e) => setEditingAgent({ ...editingAgent, phone: e.target.value })}
                   className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
                 />
               </div>
 
-              <div>
-                <label className="text-[10px] text-gray-400 uppercase font-semibold">Account Recipient Name (የባለቤት ስም)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Abel Haftom Gebremichael"
-                  value={editingAgent.recipientName || ''}
-                  onChange={(e) => setEditingAgent({ ...editingAgent, recipientName: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
-                />
+              <div className="rounded-xl border border-[#3c2980] bg-[#211747] p-3">
+                <div className="mb-2">
+                  <div className="text-[10px] text-white uppercase font-bold">Payment accounts</div>
+                  <p className="text-[10px] text-gray-400 mt-1">Set this agent’s account details for every active payment method.</p>
+                </div>
+                <div className="flex flex-col gap-2 max-h-52 overflow-y-auto pr-1">
+                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).map((bank) => {
+                    const account = editingAgent.paymentAccounts?.[bank.id] || {};
+                    return <div key={bank.id} className="rounded-lg border border-[#3c2980] p-2">
+                      <div className="text-xs font-bold text-white mb-1">{bank.name} <span className="text-[9px] text-gray-400">({bank.railType === 'wallet' ? 'Wallet' : 'Bank'})</span></div>
+                      <input type="text" required placeholder={bank.railType === 'wallet' ? 'Wallet phone number' : 'Bank account number'} value={account.accountNumber || ''}
+                        onChange={(e) => setEditingAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, accountNumber: e.target.value } } }))}
+                        className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white mb-1" />
+                      <input type="text" required placeholder="Account holder name" value={account.recipientName || ''}
+                        onChange={(e) => setEditingAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, recipientName: e.target.value } } }))}
+                        className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white" />
+                    </div>;
+                  })}
+                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).length === 0 && <p className="text-xs text-amber-300">No active bank or wallet payment methods.</p>}
+                </div>
               </div>
 
               <div className="flex items-center justify-between p-2.5 bg-[#251950] rounded-xl border border-[#3c2980]">
@@ -2660,7 +2657,8 @@ export default function AdminDashboard({ onExit }) {
                 <label className="text-[10px] text-gray-400 uppercase font-semibold">Agent PIN</label>
                 <input
                   type="text"
-                  value={editingAgent.pin || '1234'}
+                  value={editingAgent.pin || ''}
+                  placeholder="Leave blank to keep current PIN"
                   onChange={(e) => setEditingAgent({ ...editingAgent, pin: e.target.value })}
                   className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-xl text-xs text-white mt-0.5"
                 />
@@ -3032,39 +3030,15 @@ export default function AdminDashboard({ onExit }) {
               </div>
 
               <div>
-                <label className="text-[10px] text-yellow-400 uppercase font-bold">የሂሳብ ቁጥር (Account Number)</label>
-                <input
-                  type="text"
-                  required
-                  value={editingBank.accountNumber}
-                  onChange={(e) => setEditingBank({ ...editingBank, accountNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-yellow-500/50 rounded-xl text-xs font-mono text-yellow-300 mt-0.5"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-green-400 uppercase font-bold">የተቀባይ ስም (Recipient Name)</label>
-                <input
-                  type="text"
-                  required
-                  value={editingBank.recipientName}
-                  onChange={(e) => setEditingBank({ ...editingBank, recipientName: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-green-500/50 rounded-xl text-xs text-white mt-0.5"
-                />
-              </div>
-
-              <div>
                 <label className="text-[10px] text-cyan-400 uppercase font-bold">Assigned Agent (ወኪል ምረጥ)</label>
                 <select
-                  value={editingBank.agentTelegram}
+                  value={editingBank.agentTelegram || ''}
                   onChange={(e) => {
                     const selectedAg = agents.find((a) => a.telegramUsername === e.target.value);
                     if (selectedAg) {
                       setEditingBank({
                         ...editingBank,
                         agentTelegram: selectedAg.telegramUsername,
-                        recipientName: selectedAg.name || editingBank.recipientName,
-                        accountNumber: selectedAg.accountNumber || editingBank.accountNumber,
                       });
                     } else {
                       setEditingBank({ ...editingBank, agentTelegram: e.target.value });
@@ -3077,14 +3051,13 @@ export default function AdminDashboard({ onExit }) {
                       {ag.name} (@{ag.telegramUsername}) - {ag.phone}
                     </option>
                   ))}
-                  <option value={editingBank.agentTelegram}>Custom: @{editingBank.agentTelegram}</option>
+                  <option value={editingBank.agentTelegram || ''}>{editingBank.agentTelegram ? `Custom: @${editingBank.agentTelegram}` : 'No fixed agent'}</option>
                 </select>
                 <div className="flex items-center gap-1 mt-1">
                   <span className="text-[10px] text-gray-400">Telegram Handle: @</span>
                   <input
                     type="text"
-                    required
-                    value={editingBank.agentTelegram}
+                    value={editingBank.agentTelegram || ''}
                     onChange={(e) => setEditingBank({ ...editingBank, agentTelegram: e.target.value.replace('@', '') })}
                     className="flex-1 px-2 py-1 bg-[#1c123d] border border-[#3c2980] rounded-lg text-xs text-white font-mono"
                   />
@@ -3271,41 +3244,15 @@ export default function AdminDashboard({ onExit }) {
               </div>
 
               <div>
-                <label className="text-[10px] text-yellow-400 uppercase font-bold">የሂሳብ ቁጥር (Account Number)</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 1000987654321"
-                  value={newBank.accountNumber}
-                  onChange={(e) => setNewBank({ ...newBank, accountNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-yellow-500/50 rounded-xl text-xs font-mono text-yellow-300 mt-0.5"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] text-green-400 uppercase font-bold">የተቀባይ ስም (Recipient Name)</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Abebe Balcha"
-                  value={newBank.recipientName}
-                  onChange={(e) => setNewBank({ ...newBank, recipientName: e.target.value })}
-                  className="w-full px-3 py-1.5 bg-[#251950] border border-green-500/50 rounded-xl text-xs text-white mt-0.5"
-                />
-              </div>
-
-              <div>
                 <label className="text-[10px] text-cyan-400 uppercase font-bold">Assigned Agent (ወኪል ምረጥ)</label>
                 <select
-                  value={newBank.agentTelegram}
+                  value={newBank.agentTelegram || ''}
                   onChange={(e) => {
                     const selectedAg = agents.find((a) => a.telegramUsername === e.target.value);
                     if (selectedAg) {
                       setNewBank({
                         ...newBank,
                         agentTelegram: selectedAg.telegramUsername,
-                        recipientName: selectedAg.name || newBank.recipientName,
-                        accountNumber: selectedAg.accountNumber || newBank.accountNumber,
                       });
                     } else {
                       setNewBank({ ...newBank, agentTelegram: e.target.value });
@@ -3324,9 +3271,8 @@ export default function AdminDashboard({ onExit }) {
                   <span className="text-[10px] text-gray-400">Telegram Handle: @</span>
                   <input
                     type="text"
-                    required
-                    placeholder="afro_bingo_cashier"
-                    value={newBank.agentTelegram}
+                    placeholder="Telegram username (optional)"
+                  value={newBank.agentTelegram || ''}
                     onChange={(e) => setNewBank({ ...newBank, agentTelegram: e.target.value.replace('@', '') })}
                     className="flex-1 px-2 py-1 bg-[#1c123d] border border-[#3c2980] rounded-lg text-xs text-white font-mono"
                   />

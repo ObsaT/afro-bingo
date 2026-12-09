@@ -1,7 +1,5 @@
 // Bank and Payment Systems Configuration & Management
 // Industry-standard separation of Mobile Money Wallets ('wallet') vs Commercial Banks ('bank')
-const fs = require('fs');
-const path = require('path');
 const database = require('./database');
 
 const WALLET_IDENTIFIERS = ['telebirr', 'cbe_birr', 'cbebirr', 'ebirr', 'e_birr', 'mpesa', 'amole', 'kacha', 'wallet'];
@@ -20,208 +18,9 @@ function isValidLogoData(logoUrl) {
 class BankService {
   constructor(adminService) {
     this.adminService = adminService;
-    this.dataDir = path.join(__dirname, 'data');
-    this.banksFile = path.join(this.dataDir, 'banks.json');
 
-    // Ensure data directory exists
-    try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-    } catch (e) {}
-
-    // Prefer the database; import the previous JSON store once if needed.
+    // Payment methods are managed in the database and start empty for a new installation.
     this.banks = database.getSetting('payment_methods') || [];
-    if (!this.banks.length) {
-      try {
-        if (fs.existsSync(this.banksFile)) {
-          this.banks = JSON.parse(fs.readFileSync(this.banksFile, 'utf8'));
-        }
-      } catch (e) {
-        console.error('Failed to import existing payment methods:', e);
-      }
-    }
-
-    if (!this.banks || this.banks.length === 0) {
-      // Supported Payment Methods cleanly distinguished into Mobile Wallets vs Commercial Banks
-      this.banks = [
-        {
-          id: 'telebirr_fast',
-          name: 'Telebirr',
-          amharicName: 'ቴሌብር',
-          railType: 'wallet',
-          category: 'MOBILE WALLET',
-          recommended: true,
-          accountNumber: '0911445566',
-          recipientName: 'Abel Haftom Gebremichael',
-          agentTelegram: 'bole_afro_agent',
-          minAmount: 50,
-          maxAmount: 15000,
-          badge: 'INSTANT',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 15000,
-          withdrawalAgentTelegram: 'bole_afro_agent',
-          depositAmharicLabel: 'የእርስዎ ቴሌብር ስልክ ቁጥር (Your Telebirr Phone)',
-          withdrawalAmharicLabel: 'የእርስዎ ቴሌብር ስልክ ቁጥር (Your Telebirr Phone)',
-          accountFormatHint: '09XXXXXXXX',
-          logoType: 'telebirr',
-          videoUrl: '',
-        },
-        {
-          id: 'cbe_birr',
-          name: 'CBEbirr Wallet',
-          amharicName: 'ሲቢኢ ብር ዋሌት',
-          railType: 'wallet',
-          category: 'MOBILE WALLET',
-          recommended: true,
-          accountNumber: '0911223344',
-          recipientName: 'Michele Ayalew Tafere',
-          agentTelegram: 'afro_cashier_agent',
-          minAmount: 25,
-          maxAmount: 10000,
-          badge: '',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 50,
-          maxWithdrawal: 10000,
-          withdrawalAgentTelegram: 'afro_cashier_agent',
-          depositAmharicLabel: 'የእርስዎ የሲቢኢ ብር ስልክ ቁጥር (Your CBEbirr Phone)',
-          withdrawalAmharicLabel: 'የእርስዎ የሲቢኢ ብር ስልክ ቁጥር (Your CBEbirr Phone)',
-          accountFormatHint: '09XXXXXXXX',
-          logoType: 'cbe_birr',
-          videoUrl: '',
-        },
-        {
-          id: 'e_birr',
-          name: 'E-birr Wallet',
-          amharicName: 'ኢ-ብር ዋሌት',
-          railType: 'wallet',
-          category: 'MOBILE WALLET',
-          recommended: false,
-          accountNumber: '0922334455',
-          recipientName: 'Dawit Kebede Wolde',
-          agentTelegram: 'piazza_bingo_agent',
-          minAmount: 50,
-          maxAmount: 15000,
-          badge: '',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 15000,
-          withdrawalAgentTelegram: 'piazza_bingo_agent',
-          depositAmharicLabel: 'የእርስዎ የኢ-ብር ስልክ ቁጥር (Your E-birr Phone)',
-          withdrawalAmharicLabel: 'የእርስዎ የኢ-ብር ስልክ ቁጥር (Your E-birr Phone)',
-          accountFormatHint: '09XXXXXXXX',
-          logoType: 'ebirr',
-          videoUrl: '',
-        },
-        {
-          id: 'cbe_bank',
-          name: 'CBE Bank',
-          amharicName: 'የኢትዮጵያ ንግድ ባንክ',
-          railType: 'bank',
-          category: 'BANK TRANSFER',
-          recommended: true,
-          accountNumber: '1000293847561',
-          recipientName: 'Abel Haftom Gebremichael',
-          agentTelegram: 'bole_afro_agent',
-          minAmount: 50,
-          maxAmount: 50000,
-          badge: '',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 50000,
-          withdrawalAgentTelegram: 'bole_afro_agent',
-          depositAmharicLabel: 'የእርስዎ የንግድ ባንክ ሂሳብ ቁጥር (Your CBE Account No.)',
-          withdrawalAmharicLabel: 'የእርስዎ የንግድ ባንክ ሂሳብ ቁጥር (Your CBE Account No.)',
-          accountFormatHint: '1000XXXXXXXXX',
-          logoType: 'cbe',
-          videoUrl: '',
-        },
-        {
-          id: 'awash_bank',
-          name: 'Awash Bank',
-          amharicName: 'አዋሽ ባንክ',
-          railType: 'bank',
-          category: 'BANK TRANSFER',
-          recommended: true,
-          accountNumber: '0130485920194',
-          recipientName: 'Dawit Kebede Wolde',
-          agentTelegram: 'piazza_bingo_agent',
-          minAmount: 50,
-          maxAmount: 25000,
-          badge: '10%',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 25000,
-          withdrawalAgentTelegram: 'piazza_bingo_agent',
-          depositAmharicLabel: 'የእርስዎ የአዋሽ ባንክ ሂሳብ ቁጥር (Your Awash Account No.)',
-          withdrawalAmharicLabel: 'የእርስዎ የአዋሽ ባንክ ሂሳብ ቁጥር (Your Awash Account No.)',
-          accountFormatHint: '0130XXXXXXXXX',
-          logoType: 'awash',
-          videoUrl: '',
-        },
-        {
-          id: 'bank_of_abyssinia',
-          name: 'Bank of Abyssinia',
-          amharicName: 'አቢሲኒያ ባንክ',
-          railType: 'bank',
-          category: 'BANK TRANSFER',
-          recommended: false,
-          accountNumber: '849201940',
-          recipientName: 'Michele Ayalew Tafere',
-          agentTelegram: 'afro_cashier_agent',
-          minAmount: 50,
-          maxAmount: 50000,
-          badge: '20%',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 50000,
-          withdrawalAgentTelegram: 'afro_cashier_agent',
-          depositAmharicLabel: 'የእርስዎ የአቢሲኒያ ባንክ ሂሳብ ቁጥር (Your BoA Account No.)',
-          withdrawalAmharicLabel: 'የእርስዎ የአቢሲኒያ ባንክ ሂሳብ ቁጥር (Your BoA Account No.)',
-          accountFormatHint: '8-16 Digit Bank Account',
-          logoType: 'abyssinia',
-          videoUrl: '',
-        },
-        {
-          id: 'coop_bank',
-          name: 'COOP Bank',
-          amharicName: 'የኦሮሚያ ህብረት ስራ ባንክ',
-          railType: 'bank',
-          category: 'BANK TRANSFER',
-          recommended: false,
-          accountNumber: '1000492817402',
-          recipientName: 'Michele Ayalew Tafere',
-          agentTelegram: 'afro_cashier_agent',
-          minAmount: 50,
-          maxAmount: 30000,
-          badge: '',
-          enabled: true,
-          allowDeposit: true,
-          allowWithdrawal: true,
-          minWithdrawal: 100,
-          maxWithdrawal: 30000,
-          withdrawalAgentTelegram: 'afro_cashier_agent',
-          depositAmharicLabel: 'የእርስዎ የኦሮሚያ ህብረት ስራ ባንክ ሂሳብ ቁጥር (Your COOP Account)',
-          withdrawalAmharicLabel: 'የእርስዎ የኦሮሚያ ህብረት ስራ ባንክ ሂሳብ ቁጥር (Your COOP Account)',
-          accountFormatHint: '10-16 Digit Bank Account',
-          logoType: 'coop',
-          videoUrl: '',
-        },
-      ];
-    }
 
     // Normalize existing banks so railType ('wallet' vs 'bank') is always strictly defined
     this.banks = this.banks.map((b) => this.normalizeBankRecord(b));
@@ -373,6 +172,8 @@ class BankService {
 
   // Admin adds a new bank or wallet gateway
   addBank(data) {
+    const name = String(data.name || '').trim();
+    if (!name) return { success: false, error: 'Payment method name is required.' };
     if (!isValidLogoData(data.logoUrl)) {
       return { success: false, error: 'Logo must be a PNG, JPG, or WebP image smaller than 1 MB.' };
     }
@@ -385,14 +186,14 @@ class BankService {
 
     const newBank = this.normalizeBankRecord({
       id,
-      name: data.name,
+      name,
       amharicName: data.amharicName || '',
       railType,
       category: isWallet ? 'MOBILE WALLET' : 'BANK TRANSFER',
       recommended: Boolean(data.recommended),
       accountNumber: String(data.accountNumber || '').trim(),
       recipientName: data.recipientName,
-      agentTelegram: (data.agentTelegram || 'bole_afro_agent').replace('@', '').trim(),
+      agentTelegram: String(data.agentTelegram || '').replace('@', '').trim(),
       minAmount: parseInt(data.minAmount) || 50,
       maxAmount: parseInt(data.maxAmount) || 50000,
       badge: data.badge || data.bonusBadge || '',
@@ -401,7 +202,7 @@ class BankService {
       allowWithdrawal: data.allowWithdrawal !== false,
       minWithdrawal: parseInt(data.minWithdrawal) || 50,
       maxWithdrawal: parseInt(data.maxWithdrawal) || 50000,
-      withdrawalAgentTelegram: (data.withdrawalAgentTelegram || data.agentTelegram || 'bole_afro_agent').replace('@', '').trim(),
+      withdrawalAgentTelegram: String(data.withdrawalAgentTelegram || '').replace('@', '').trim(),
       withdrawalAmharicLabel:
         data.withdrawalAmharicLabel ||
         (isWallet ? `የእርስዎ ${data.name} ስልክ ቁጥር` : `የእርስዎ ${data.name} የባንክ ሂሳብ ቁጥር`),

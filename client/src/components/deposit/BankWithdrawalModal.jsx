@@ -227,6 +227,12 @@ export default function BankWithdrawalModal({ user, onClose }) {
             Bank Transfer & Mobile Money
           </div>
 
+          {!loading && methods.length === 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              No withdrawal methods are configured yet. Please check back after the admin adds a bank or wallet.
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-2.5">
             {methods.map((m) => (
               <div
@@ -404,7 +410,7 @@ export default function BankWithdrawalModal({ user, onClose }) {
                   <span className="font-mono text-green-800 font-black">+{(Number(amount) * 0.90).toFixed(2)} ETB</span>
                 </div>
                 <div className="text-[10px] text-gray-400 mt-0.5">
-                  የማውጣት ጥያቄው በቀጥታ ለተመደበው ወኪል (@{selectedMethod.withdrawalAgentTelegram || selectedMethod.agentTelegram}) ይላካል።
+                  የማውጣት ጥያቄው በቀጥታ ይላካል። {selectedMethod.withdrawalAgentTelegram || selectedMethod.agentTelegram ? `Agent: @${selectedMethod.withdrawalAgentTelegram || selectedMethod.agentTelegram}` : 'The cashier team will process it.'}
                 </div>
               </div>
             )}
@@ -413,7 +419,7 @@ export default function BankWithdrawalModal({ user, onClose }) {
             <div className="bg-gray-50 p-2 rounded-xl border border-gray-200 flex items-center justify-between text-xs text-gray-600">
               <span className="font-semibold">Assigned Cashier:</span>
               <span className="font-bold text-blue-600 font-mono">
-                @{selectedMethod.withdrawalAgentTelegram || selectedMethod.agentTelegram || 'bole_afro_agent'}
+                  {selectedMethod.withdrawalAgentTelegram || selectedMethod.agentTelegram || 'Agent assigned by admin'}
               </span>
             </div>
 

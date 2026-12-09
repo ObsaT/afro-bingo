@@ -70,21 +70,9 @@ app.get('/api/profile/:userId', (req, res) => {
   res.json(account);
 });
 
-// Wallet Deposit (Instant simulation or payment webhook)
+// Direct wallet credits are disabled; players must submit a request through a configured method.
 app.post('/api/wallet/deposit', (req, res) => {
-  const { userId, amount, provider } = req.body; // provider: 'telebirr' | 'cbe' | 'test'
-  const user = gameEngine.users.get(userId);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  const num = Math.max(10, parseInt(amount) || 100);
-  user.mainWallet += num;
-
-  res.json({
-    success: true,
-    message: `Successfully deposited ${num} ETB via ${provider || 'Telebirr'}!`,
-    mainWallet: user.mainWallet,
-    playWallet: user.playWallet,
-  });
+  res.status(400).json({ error: 'Use a configured payment method to request a deposit.' });
 });
 
 // Transfer between Main Wallet and Play Wallet
@@ -126,13 +114,16 @@ app.get('/api/history', (req, res) => {
 // User Withdrawal Request (Melbet style with Telegram dispatch & Agent attribution & Company Cut)
 app.post('/api/wallet/withdraw', (req, res) => {
   const { userId, amount, provider, accountNumber, fullName, bankId } = req.body;
-  const user = gameEngine.users.get(userId) || { id: userId, username: 'Player_' + userId, mainWallet: 1000 };
+  const user = gameEngine.users.get(String(userId));
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   const num = parseInt(amount);
   if (!num || num <= 0) return res.status(400).json({ error: 'Invalid withdrawal amount' });
 
-  const bank = bankService.banks.find((b) => b.id === bankId || b.name === provider) || bankService.banks[0];
+  const bank = bankService.banks.find((b) => b.id === bankId || b.name === provider);
+  if (!bank || !bank.enabled || bank.allowWithdrawal === false) {
+    return res.status(400).json({ error: 'This withdrawal method is unavailable.' });
+  }
   const min = bank.minWithdrawal || 50;
   const max = bank.maxWithdrawal || 50000;
 
@@ -150,11 +141,19 @@ app.post('/api/wallet/withdraw', (req, res) => {
   if (!cleanAcc) {
     return res.status(400).json({ error: 'Receiving phone or account number is required' });
   }
+  const accountValidation = bankService.validateAccountForRail(bank.railType, cleanAcc, bank.name);
+  if (!accountValidation.valid) return res.status(400).json({ error: accountValidation.error });
 
   const cleanName = (fullName || '').trim();
   if (!cleanName || cleanName.split(/\s+/).length < 2) {
     return res.status(400).json({ error: 'Full recipient name (at least 2 words) is required' });
   }
+
+  const agentTelegram = String(bank.withdrawalAgentTelegram || bank.agentTelegram || '').replace('@', '');
+  const targetAgent = adminService.agents.find(
+    (a) => a.status === 'active' && agentTelegram && a.telegramUsername?.toLowerCase() === agentTelegram.toLowerCase()
+  ) || adminService.agents.find((a) => a.status === 'active');
+  if (!targetAgent) return res.status(400).json({ error: 'No active agent can process withdrawals yet.' });
 
   // Deduct/Reserve gross amount from user's main wallet
   user.mainWallet -= num;
@@ -164,11 +163,6 @@ app.post('/api/wallet/withdraw', (req, res) => {
   const cutPercent = adminService.withdrawalCutPercent || 10;
   const cutAmount = Math.round(num * (cutPercent / 100));
   const netPayout = num - cutAmount;
-
-  const agentTelegram = (bank.withdrawalAgentTelegram || bank.agentTelegram || 'bole_afro_agent').replace('@', '');
-  const targetAgent = adminService.agents.find(
-    (a) => a.telegramUsername?.toLowerCase() === agentTelegram.toLowerCase()
-  ) || adminService.agents[0];
 
   const refCode = `W-${Math.floor(10000 + Math.random() * 90000)}`;
 
@@ -182,7 +176,7 @@ app.post('/api/wallet/withdraw', (req, res) => {
     cutPercent, // Company cut %
     cutAmount, // Company cut amount
     netPayout, // Net amount to be paid to player
-    provider: bank.name || provider || 'Telebirr Fast',
+    provider: bank.name,
     bankId: bank.id,
     accountNumber: cleanAcc,
     referenceCode: refCode,
@@ -445,8 +439,12 @@ app.post('/api/admin/banks/:id/toggle', requireAdmin, (req, res) => {
 // Player confirms deposit (Melbet style: copies ID & generates Telegram dispatch to Agent)
 app.post('/api/wallet/deposit-request', (req, res) => {
   const { userId, amount, bankId, agentId: reqAgentId, playerPhone, receiptRef, rawSms, receiptImage } = req.body;
-  const user = gameEngine.users.get(userId) || { id: userId, username: 'Player_' + userId };
-  const bank = bankService.banks.find((b) => b.id === bankId) || bankService.banks[0];
+  const user = gameEngine.users.get(String(userId));
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const bank = bankService.banks.find((b) => b.id === bankId);
+  if (!bank || !bank.enabled || bank.allowDeposit === false) {
+    return res.status(400).json({ error: 'This deposit method is unavailable.' });
+  }
 
   const num = parseInt(amount);
   if (!num || isNaN(num) || num <= 0) {
@@ -483,44 +481,13 @@ app.post('/api/wallet/deposit-request', (req, res) => {
     });
   }
 
-  // Find assigned agent: prioritize explicit agentId from player, then bank's agent, then available active agent
-  let agent = null;
-  if (reqAgentId) {
-    agent = adminService.agents.find((a) => a.id === reqAgentId);
-  } else {
-    agent =
-      adminService.agents?.find(
-        (a) =>
-          a.status === 'active' &&
-          a.isAvailable !== false &&
-          (a.telegramUsername?.toLowerCase() === bank.agentTelegram?.toLowerCase() || a.id === bank.agentId)
-      ) ||
-      adminService.agents?.find((a) => a.status === 'active' && a.isAvailable !== false) ||
-      adminService.agents?.find(
-        (a) => a.telegramUsername?.toLowerCase() === bank.agentTelegram?.toLowerCase() || a.id === bank.agentId
-      ) ||
-      adminService.agents?.[0];
-  }
-
-  if (!agent) {
-    return res.status(400).json({ error: 'የተመረጠው ወኪል አልተገኘም (Selected agent not found)' });
-  }
-
-  if (agent.status !== 'active') {
-    return res.status(400).json({ error: 'ይህ ወኪል በአሁኑ ሰዓት አይሰራም (Selected agent account is currently inactive)' });
-  }
-
-  // --- STRICT AVAILABILITY ENFORCEMENT ---
-  if (agent.isAvailable === false) {
-    return res.status(400).json({
-      error: `ይቅርታ፣ ወኪል "${agent.name}" በአሁኑ ሰዓት ክፍት አይደለም (ይህ ወኪል ክፍያ አይቀበልም)። እባክዎ ክፍት የሆነ ሌላ ወኪል ይምረጡ (This agent is currently offline/unavailable).`,
-    });
-  }
-
+  const agentResult = adminService.resolveAgentForChannel(bank, { agentId: reqAgentId || null });
+  if (!agentResult.success) return res.status(400).json(agentResult);
+  const { agent, channelAccount } = agentResult;
   const agentId = agent.id;
-  const agentTelegram = agent.telegramUsername || (bank.agentTelegram || 'bole_afro_agent');
-  const recipientAccount = agent.accountNumber || bank.accountNumber;
-  const recipientName = agent.recipientName || agent.name || bank.recipientName;
+  const agentTelegram = agent.telegramUsername || '';
+  const recipientAccount = channelAccount.accountNumber;
+  const recipientName = channelAccount.recipientName;
 
   // --- AUTO-VERIFICATION MATCH AGAINST AGENT INCOMING SMS ---
   const matchedReceipt = adminService.consumeVerifiedReceipt(refCode, num);

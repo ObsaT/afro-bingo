@@ -23,6 +23,7 @@ import {
 
 export default function BankDepositModal({
   user,
+  supportSettings,
   onClose,
   onSuccess,
 }) {
@@ -335,6 +336,12 @@ export default function BankDepositModal({
           </div>
         </div>
 
+        {!loading && banks.length === 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            No deposit methods are configured yet. Please check back after the admin adds a bank or wallet.
+          </div>
+        )}
+
         {/* Support Box matching Screenshot 1 */}
         <div className="bg-[#e9ecef] rounded-xl border border-gray-300 overflow-hidden shadow-sm">
           <button
@@ -355,20 +362,13 @@ export default function BankDepositModal({
               <p className="mb-2">
                 Team cash በመጠቀም ከኛጋ ይስሩ:: ለተጠቃሚዎች ገንዘብ ዲፖዚት እና ዊዝድራው በማድረግ ኮሚሽን ያግኙ ::
               </p>
-              <div className="flex flex-col gap-1 font-mono text-[10px]">
-                <div>Email: <span className="text-blue-600 font-bold">teamcash@afrobingo.et</span></div>
-                <div>
-                  Telegram:{' '}
-                  <a
-                    href="https://t.me/bole_afro_agent"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-600 font-bold underline"
-                  >
-                    https://t.me/bole_afro_agent
-                  </a>
+              {(supportSettings?.phone || supportSettings?.telegramUsername || supportSettings?.supportGroup) ? (
+                <div className="flex flex-col gap-1 font-mono text-[10px]">
+                  {supportSettings.phone && <div>Phone: <span className="text-blue-600 font-bold">{supportSettings.phone}</span></div>}
+                  {supportSettings.telegramUsername && <div>Telegram: <span className="text-blue-600 font-bold">@{String(supportSettings.telegramUsername).replace(/^@/, '')}</span></div>}
+                  {supportSettings.supportGroup && <div>Support group: <span className="text-blue-600 font-bold break-all">{supportSettings.supportGroup}</span></div>}
                 </div>
-              </div>
+              ) : <div className="text-[10px] text-gray-500">Support contact details are not configured.</div>}
             </div>
           )}
         </div>

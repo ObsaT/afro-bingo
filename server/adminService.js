@@ -19,7 +19,6 @@ class AdminService {
 
     this.dataDir = path.join(__dirname, 'data');
     this.txFile = path.join(this.dataDir, 'transactions.json');
-    this.agentsFile = path.join(this.dataDir, 'agents.json');
     this.receiptsFile = path.join(this.dataDir, 'verified_receipts.json');
 
     // Ensure data directory exists
@@ -56,75 +55,10 @@ class AdminService {
       this.verifiedReceipts = [];
     }
 
-    // Load Agents from disk
-    this.agents = [];
-    try {
-      if (fs.existsSync(this.agentsFile)) {
-        this.agents = JSON.parse(fs.readFileSync(this.agentsFile, 'utf8'));
-      }
-      if (!this.agents || this.agents.length === 0) {
-        this.agents = [
-          {
-            id: 'agent_1',
-            name: 'Bole Medhanealem Agent',
-            phone: '0921828049',
-            bankName: 'Telebirr & CBE Birr',
-            accountNumber: '100205081953',
-            telegramUsername: 'bole_afro_agent',
-            pin: '1234',
-            commissionRate: 7, // 7%
-            balance: 5000, // Float balance
-            totalPlayersOnboarded: 0,
-            totalDepositsHandled: 0,
-            totalCommissionEarned: 0,
-            status: 'active',
-            createdAt: new Date().toISOString().split('T')[0],
-          },
-          {
-            id: 'agent_2',
-            name: 'Main Cashier Agent',
-            phone: '0921828049',
-            bankName: 'Telebirr & CBE Birr',
-            accountNumber: '1000205081953',
-            telegramUsername: 'afro_cashier_agent',
-            pin: '1234',
-            commissionRate: 7,
-            balance: 5000,
-            totalPlayersOnboarded: 0,
-            totalDepositsHandled: 0,
-            totalCommissionEarned: 0,
-            status: 'active',
-            createdAt: new Date().toISOString().split('T')[0],
-          },
-        ];
-        this.saveAgents();
-      } else {
-        if (!this.agents.some((a) => a.phone === '0921828049' && a.name === 'Main Cashier Agent')) {
-          this.agents.push({
-            id: 'agent_2',
-            name: 'Main Cashier Agent',
-            phone: '0921828049',
-            bankName: 'Telebirr & CBE Birr',
-            accountNumber: '1000205081953',
-            telegramUsername: 'afro_cashier_agent',
-            pin: '1234',
-            commissionRate: 7,
-            balance: 5000,
-            totalPlayersOnboarded: 0,
-            totalDepositsHandled: 0,
-            totalCommissionEarned: 0,
-            status: 'active',
-            createdAt: new Date().toISOString().split('T')[0],
-          });
-          this.saveAgents();
-        }
-      }
-
-      // Ensure all tracking fields and structured paymentAccounts exist on each agent
-      this.agents = this.agents.map((a) => this.normalizeAgentRecord(a, []));
-    } catch (e) {
-      this.agents = [];
-    }
+    // Agent records are managed in the database and start empty when none exist.
+    this.agents = database.getSetting('agents') || [];
+    this.agents = this.agents.map((agent) => this.normalizeAgentRecord(agent, []));
+    if (database.getSetting('agents') === undefined) this.saveAgents();
   }
 
   setWithdrawalCutPercent(cutPercent) {
@@ -164,124 +98,27 @@ class AdminService {
     return WALLET_KW.some((k) => hay.includes(k)) ? 'wallet' : 'bank';
   }
 
-  normalizeAgentRecord(agent, banks = []) {
-    const bankList = banks.length > 0 ? banks : (this.bankService?.banks || []);
+  normalizeAgentRecord(agent) {
     const baseName = agent.recipientName || agent.name;
-    const bankText = String(agent.bankName || '').toLowerCase();
-    const existingAccounts =
-      agent.paymentAccounts && typeof agent.paymentAccounts === 'object'
-        ? { ...agent.paymentAccounts }
-        : {};
-
+    const sourceAccounts = agent.paymentAccounts && typeof agent.paymentAccounts === 'object' ? agent.paymentAccounts : {};
     const cleanAccounts = {};
 
-    // Sanitize existing paymentAccounts keys
-    Object.entries(existingAccounts).forEach(([channelId, entry]) => {
+    Object.entries(sourceAccounts).forEach(([channelId, entry]) => {
       if (!entry || typeof entry !== 'object') return;
-      const matchedBank = bankList.find((b) => b.id === channelId);
-      const railType =
-        entry.railType === 'wallet' || entry.railType === 'bank'
-          ? entry.railType
-          : matchedBank
-          ? matchedBank.railType
-          : WALLET_KW.some((k) => channelId.toLowerCase().includes(k))
-          ? 'wallet'
-          : 'bank';
-
-      const acct = String(entry.accountNumber || '').trim();
-      const validFormat =
-        railType === 'wallet' ? this.isMobilePhoneFormat(acct) : this.isBankAccountFormat(acct);
-
+      const railType = entry.railType === 'wallet' ? 'wallet' : 'bank';
+      const accountNumber = String(entry.accountNumber || '').trim();
+      const validFormat = railType === 'wallet'
+        ? this.isMobilePhoneFormat(accountNumber)
+        : this.isBankAccountFormat(accountNumber);
       cleanAccounts[channelId] = {
+        ...entry,
         channelId,
         railType,
-        channelName: entry.channelName || matchedBank?.name || channelId,
-        enabled: Boolean(entry.enabled && acct && validFormat),
-        accountNumber: validFormat ? acct : '',
-        recipientName: entry.recipientName || baseName,
+        enabled: Boolean(entry.enabled && validFormat),
+        accountNumber: validFormat ? accountNumber : '',
+        recipientName: entry.recipientName || baseName || '',
       };
     });
-
-    // Migrate legacy agent phone / single bankName / banks.json assignments cleanly (never crossing wallet phones into banks)
-    const phone = String(agent.phone || '').trim();
-    const legacyAcc = String(agent.accountNumber || '').trim();
-
-    if (bankList.length > 0) {
-      bankList.forEach((b) => {
-        if (cleanAccounts[b.id]?.accountNumber) return;
-
-        const isAssignedAgent =
-          (agent.telegramUsername &&
-            b.agentTelegram?.toLowerCase() === agent.telegramUsername.toLowerCase()) ||
-          (agent.telegramUsername &&
-            b.withdrawalAgentTelegram?.toLowerCase() === agent.telegramUsername.toLowerCase()) ||
-          b.agentId === agent.id;
-
-        if (b.railType === 'wallet') {
-          const mentionsWallet =
-            b.id === 'telebirr_fast' ||
-            (b.logoType === 'cbe_birr' && bankText.includes('birr')) ||
-            (b.logoType === 'ebirr' && bankText.includes('ebirr')) ||
-            bankText.includes(String(b.name || '').toLowerCase());
-
-          if (isAssignedAgent && this.isMobilePhoneFormat(b.accountNumber)) {
-            cleanAccounts[b.id] = {
-              channelId: b.id,
-              railType: 'wallet',
-              channelName: b.name,
-              enabled: true,
-              accountNumber: this.isMobilePhoneFormat(phone) ? phone : b.accountNumber,
-              recipientName: baseName,
-            };
-          } else if (mentionsWallet && this.isMobilePhoneFormat(phone)) {
-            cleanAccounts[b.id] = {
-              channelId: b.id,
-              railType: 'wallet',
-              channelName: b.name,
-              enabled: true,
-              accountNumber: phone,
-              recipientName: baseName,
-            };
-          }
-        } else {
-          // Commercial Bank rail: strictly require real non-phone bank account!
-          const mentionsThisBank =
-            (b.id === 'cbe_bank' && /\bcbe\b|commercial bank/i.test(bankText) && !/cbe\s*birr/i.test(bankText.replace(/telebirr\s*&\s*cbe/i, 'cbe'))) ||
-            (b.id === 'awash_bank' && bankText.includes('awash')) ||
-            (b.id === 'bank_of_abyssinia' && /abyssinia|boa/i.test(bankText)) ||
-            (b.id === 'coop_bank' && bankText.includes('coop'));
-
-          if (isAssignedAgent && this.isBankAccountFormat(b.accountNumber)) {
-            cleanAccounts[b.id] = {
-              channelId: b.id,
-              railType: 'bank',
-              channelName: b.name,
-              enabled: true,
-              accountNumber: b.accountNumber,
-              recipientName: b.recipientName || baseName,
-            };
-          } else if (mentionsThisBank && this.isBankAccountFormat(legacyAcc)) {
-            cleanAccounts[b.id] = {
-              channelId: b.id,
-              railType: 'bank',
-              channelName: b.name,
-              enabled: true,
-              accountNumber: legacyAcc,
-              recipientName: baseName,
-            };
-          }
-        }
-      });
-    } else if (!cleanAccounts.telebirr_fast && this.isMobilePhoneFormat(phone)) {
-      cleanAccounts.telebirr_fast = {
-        channelId: 'telebirr_fast',
-        railType: 'wallet',
-        channelName: 'Telebirr',
-        enabled: true,
-        accountNumber: phone,
-        recipientName: baseName,
-      };
-    }
 
     return {
       ...agent,
@@ -384,14 +221,7 @@ class AdminService {
   }
 
   saveAgents() {
-    try {
-      if (!fs.existsSync(this.dataDir)) {
-        fs.mkdirSync(this.dataDir, { recursive: true });
-      }
-      fs.writeFileSync(this.agentsFile, JSON.stringify(this.agents, null, 2), 'utf8');
-    } catch (e) {
-      console.error('Failed to save agents to disk:', e);
-    }
+    database.setSetting('agents', this.agents);
   }
 
   saveVerifiedReceipts() {
@@ -1060,9 +890,30 @@ class AdminService {
   }
 
   createAgent(agentData) {
+    const name = String(agentData.name || '').trim();
+    const phone = String(agentData.phone || '').trim();
+    const pin = String(agentData.pin || '');
+    const commissionRate = Number(agentData.commissionRate);
+    const initialFloat = Number(agentData.initialFloat);
+    if (!name || !phone || pin.length < 4) {
+      return { success: false, error: 'Agent name, phone, and a PIN of at least 4 characters are required.' };
+    }
+    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
+      return { success: false, error: 'Commission rate must be between 0 and 100 percent.' };
+    }
+    if (!Number.isFinite(initialFloat) || initialFloat < 0) {
+      return { success: false, error: 'Initial float must be zero or greater.' };
+    }
+    const normalizedPhone = String(agentData.phone || '').replace(/\D/g, '');
+    if (normalizedPhone && this.agents.some((agent) => String(agent.phone || '').replace(/\D/g, '') === normalizedPhone)) {
+      return { success: false, error: 'An agent with this phone number already exists.' };
+    }
     const activeDepositBanks = (this.bankService?.banks || []).filter(
       (bank) => bank.enabled !== false && bank.allowDeposit !== false
     );
+    if (activeDepositBanks.length === 0) {
+      return { success: false, error: 'Add an active bank or wallet payment method before creating an agent.' };
+    }
     const suppliedAccounts = agentData.paymentAccounts && typeof agentData.paymentAccounts === 'object'
       ? agentData.paymentAccounts
       : {};
@@ -1077,16 +928,16 @@ class AdminService {
       if (validation && !validation.valid) return { success: false, error: validation.error };
     }
     const draft = {
-      id: 'agent_' + (Date.now().toString().slice(-4)),
-      name: agentData.name,
-      phone: agentData.phone,
-      bankName: agentData.bankName || 'Telebirr & CBE',
+      id: `agent_${uuidv4()}`,
+      name,
+      phone,
+      bankName: agentData.bankName || '',
       accountNumber: agentData.accountNumber || '',
       recipientName: agentData.recipientName || agentData.name,
       telegramUsername: (agentData.telegramUsername || '').replace('@', ''),
-      pin: agentData.pin || '1234',
-      commissionRate: parseFloat(agentData.commissionRate) || 7,
-      balance: parseInt(agentData.initialFloat) || 1000,
+      pin,
+      commissionRate,
+      balance: Math.floor(initialFloat),
       paymentAccounts: suppliedAccounts,
       totalPlayersOnboarded: 0,
       totalDepositsHandled: 0,
@@ -1125,6 +976,13 @@ class AdminService {
     if (data.paymentAccounts && typeof data.paymentAccounts === 'object') {
       // Validate format separation (Mobile Wallets vs Commercial Banks) before saving
       const bankList = this.bankService?.banks || [];
+      const activeDepositBanks = bankList.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false);
+      for (const bank of activeDepositBanks) {
+        const account = data.paymentAccounts[bank.id];
+        if (!account?.accountNumber || !String(account.recipientName || '').trim()) {
+          return { success: false, error: `Add an account number and account holder for ${bank.name}.` };
+        }
+      }
       for (const [channelId, acc] of Object.entries(data.paymentAccounts)) {
         if (!acc || !acc.enabled || !acc.accountNumber) continue;
         const matchedBank = bankList.find((b) => b.id === channelId);
@@ -1561,8 +1419,8 @@ class AdminService {
       bankName: matchedBank?.name || (effectiveRailType === 'bank' ? 'Agent Bank Transfer' : 'Agent Wallet Transfer'),
       provider: matchedBank?.name || 'agent_direct_transfer',
       accountNumber: matchedBank
-        ? agent.paymentAccounts?.[matchedBank.id]?.accountNumber || agent.phone
-        : agent.phone,
+        ? agent.paymentAccounts?.[matchedBank.id]?.accountNumber || ''
+        : '',
       referenceCode: `AG-${Math.floor(10000 + Math.random() * 90000)}`,
       agentId: agent.id,
       agentName: agent.name,
@@ -1595,31 +1453,18 @@ class AdminService {
       (provider && this.bankService?.banks?.find((b) => b.name?.toLowerCase() === provider.toLowerCase())) ||
       null;
 
-    let agent = null;
-    let channelAccount = null;
-
-    if (bank) {
-      const resolved = this.resolveAgentForChannel(bank, { agentId });
-      if (!resolved.success) return resolved;
-      agent = resolved.agent;
-      channelAccount = resolved.channelAccount;
-    } else {
-      agent = this.agents.find((a) => a.id === agentId);
-      if (!agent) return { success: false, error: 'Selected Agent not found' };
-      if (agent.status !== 'active') return { success: false, error: 'Selected agent account is currently inactive' };
-      if (agent.isAvailable === false) {
-        return {
-          success: false,
-          error: `ይቅርታ፣ ወኪል ${agent.name} በአሁኑ ሰዓት ክፍት አይደለም (Agent is currently offline/unavailable). እባክዎ ክፍት የሆነ ሌላ ወኪል ይምረጡ።`,
-        };
-      }
+    if (!bank || !bank.enabled || bank.allowDeposit === false) {
+      return { success: false, error: 'This deposit method is unavailable.' };
     }
+    const resolved = this.resolveAgentForChannel(bank, { agentId });
+    if (!resolved.success) return resolved;
+    const { agent, channelAccount } = resolved;
 
     const num = parseInt(amount);
     if (isNaN(num) || num <= 0) return { success: false, error: 'Invalid deposit amount' };
 
-    const railType = bank ? bank.railType : this.inferTxRailType({ provider, bankId });
-    if (bank && this.bankService && accountNumber) {
+    const railType = bank.railType;
+    if (this.bankService && accountNumber) {
       const accCheck = this.bankService.validateAccountForRail(railType, accountNumber, bank.name);
       if (!accCheck.valid) return { success: false, error: accCheck.error };
     }
@@ -1637,12 +1482,12 @@ class AdminService {
       type: 'deposit',
       amount: num,
       railType,
-      bankId: bank?.id || bankId || null,
-      bankName: bank?.name || provider || 'Telebirr',
-      provider: bank?.name || provider || 'telebirr',
+      bankId: bank.id,
+      bankName: bank.name,
+      provider: bank.name,
       accountNumber: accountNumber || 'Unspecified',
-      recipientAccount: channelAccount?.accountNumber || bank?.accountNumber || agent.phone,
-      recipientName: channelAccount?.recipientName || agent.recipientName || agent.name,
+      recipientAccount: channelAccount.accountNumber,
+      recipientName: channelAccount.recipientName,
       referenceCode: cleanRef,
       agentId: agent.id,
       agentName: agent.name,

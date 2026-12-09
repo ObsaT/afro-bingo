@@ -291,13 +291,13 @@ _${support.notice || 'ያጋጠሞትን ማንኛውንም የክፍያ ወይ�
         bankListText = activeBanks
           .map((b) => {
             const badge = b.badge ? ` *[${b.badge} BONUS]*` : '';
-            return `• *${b.name}:* \`${b.accountNumber}\`
-  👤 *ስም:* ${b.recipientName}
-  💬 *ወኪል:* @${b.agentTelegram}${badge}`;
+            const assignedAgent = b.agentTelegram ? `@${b.agentTelegram}` : 'Choose an available agent in the app';
+            return `• *${b.name}:* Account details are shown after choosing an agent in the app.
+  💬 *ወኪል:* ${assignedAgent}${badge}`;
           })
           .join('\n\n');
       } else {
-        bankListText = '• Telebirr Fast: `0958945066` (@bole_afro_agent)\n• CBEbirr: `0914035732` (@bole_afro_agent)';
+        bankListText = 'No payment methods have been configured yet. Please check again later.';
       }
 
       const walletMsg = `💳 *የክፍያ እና የተቀማጭ ሂሳቦች (Deposit & Payment Accounts):*
@@ -320,14 +320,14 @@ ${bankListText}
       if (activeWithdrawalBanks.length > 0) {
         listText = activeWithdrawalBanks
           .map((b) => {
-            const cashier = b.withdrawalAgentTelegram || b.agentTelegram || 'bole_afro_agent';
+            const cashier = b.withdrawalAgentTelegram || b.agentTelegram || 'Choose an available agent in the app';
             return `• *${b.name}:*
   💰 መጠን: ${b.minWithdrawal || 50} - ${(b.maxWithdrawal || 25000).toLocaleString()} ETB
   👨‍💼 ካሺር (Cashier): @${cashier}`;
           })
           .join('\n\n');
       } else {
-        listText = '• Telebirr Fast (Min 150 ETB) - Cashier: @bole_afro_agent\n• CBEbirr (Min 50 ETB) - Cashier: @bole_afro_agent';
+        listText = 'No withdrawal methods have been configured yet. Please check again later.';
       }
 
       const withdrawMsg = `💸 *ገንዘብ ማውጫ አማራጮች (Withdrawal Methods & Cashiers):*
@@ -351,10 +351,13 @@ ${listText}
       if (onlineAgents.length > 0) {
         agentListText = onlineAgents
           .map((ag, i) => {
+            const accounts = Object.values(ag.paymentAccounts || {})
+              .filter((account) => account.enabled && account.accountNumber)
+              .map((account) => `   🏦 *${account.channelName}:* \`${account.accountNumber}\` · ${account.recipientName || ag.name}`)
+              .join('\n');
             return `${i + 1}. 👤 *${ag.name}* [🟢 ክፍት ነው]
    📱 *ስልክ:* \`${ag.phone}\`
-   🏦 *ባንክ/ቴሌብር:* ${ag.bankName} (\`${ag.accountNumber}\`)
-   👤 *የሂሳብ ስም:* ${ag.recipientName || ag.name}
+${accounts || '   🏦 No payment accounts configured'}
    💬 *ቴሌግራም:* @${ag.telegramUsername}`;
           })
           .join('\n\n');
