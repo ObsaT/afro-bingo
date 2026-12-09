@@ -431,7 +431,7 @@ Default Admin PIN: \`admin123\``,
         bot.api
           .sendMessage(
             agent.telegramChatId,
-            `🔔 *አዲስ የቢንጎ ተቀማጭ ጥያቄ (New Deposit Request)*\n━━━━━━━━━━━━━━━━━━━━━\n👤 *ተጫዋች (Player):* ${tx.username} (\`#${tx.userId}\`)\n💰 *የተላከው መጠን (Amount):* *${tx.amount} ETB*\n🏦 *የባንክ ዘዴ (Bank):* ${tx.provider}\n📱 *የተላከበት ስልክ (Sender Phone):* \`${tx.accountNumber}\`\n🔢 *የትራንዛክሽን ኮድ (Ref):* \`${tx.referenceCode}\`\n━━━━━━━━━━━━━━━━━━━━━\nገንዘቡ በባንክዎ/ቴሌብር መግባቱን ያረጋግጡና ከታች ያለውን አዝራር በመጫን ወዲያውኑ ያስገቡለታል!`,
+            `🔔 *አዲስ የቢንጎ ተቀማጭ ጥያቄ (New Deposit Request)*\n━━━━━━━━━━━━━━━━━━━━━\n👤 *ተጫዋች (Player):* ${tx.username} (\`#${tx.userId}\`)\n💰 *የተላከው መጠን (Amount):* *${tx.amount} ETB*\n🏦 *የተቀባይ ዘዴ (Receiving method):* ${tx.provider}\n💳 *የተከፈለበት (Paid from):* ${tx.senderProvider || tx.senderRailType || 'Not provided'}\n👤 *የላኪ ስም (Sender name):* ${tx.senderName || 'Not provided'}\n🔢 *የላኪ ሂሳብ (Sender account):* \`${tx.senderAccount || tx.accountNumber}\`\n🧾 *የትራንዛክሽን ኮድ (Ref):* \`${tx.referenceCode}\`\n━━━━━━━━━━━━━━━━━━━━━\nገንዘቡ መግባቱን ያረጋግጡና ከታች ያለውን አዝራር በመጫን ጥያቄውን ያስኬዱ።`,
             { parse_mode: 'Markdown', reply_markup: keyboard }
           )
           .catch(() => {});

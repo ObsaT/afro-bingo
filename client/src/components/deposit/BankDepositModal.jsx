@@ -37,7 +37,10 @@ export default function BankDepositModal({
 
   // Form State
   const [amount, setAmount] = useState('50');
-  const [playerPhone, setPlayerPhone] = useState('');
+  const [senderRailType, setSenderRailType] = useState('');
+  const [senderProvider, setSenderProvider] = useState('');
+  const [senderAccount, setSenderAccount] = useState('');
+  const [senderName, setSenderName] = useState('');
   const [receiptRef, setReceiptRef] = useState('');
   const [rawSmsText, setRawSmsText] = useState('');
   const [smsDetected, setSmsDetected] = useState(null);
@@ -117,7 +120,10 @@ export default function BankDepositModal({
   const handleOpenBankModal = (bank) => {
     setSelectedBank(bank);
     setAmount(String(bank.minAmount || 50));
-    setPlayerPhone('');
+    setSenderRailType('');
+    setSenderProvider('');
+    setSenderAccount('');
+    setSenderName('');
     setReceiptRef('');
     setRawSmsText('');
     setSmsDetected(null);
@@ -151,8 +157,10 @@ export default function BankDepositModal({
       if (parsed.amount) {
         setAmount(String(parsed.amount));
       }
-      if (parsed.senderPhone && !playerPhone) {
-        setPlayerPhone(parsed.senderPhone);
+      if (parsed.senderPhone && !senderAccount) {
+        setSenderAccount(parsed.senderPhone);
+        setSenderRailType('wallet');
+        if (parsed.provider !== 'generic') setSenderProvider(parsed.provider === 'cbe' ? 'CBE Birr' : 'Telebirr');
       }
       if (errors.receiptRef) {
         setErrors((prev) => ({ ...prev, receiptRef: '' }));
@@ -179,29 +187,19 @@ export default function BankDepositModal({
       errs.amount = `ከፍተኛው ተቀማጭ መጠን ${max.toLocaleString()} ETB ነው (Maximum is ${max.toLocaleString()} ETB)`;
     }
 
-    // 2. Phone / Account validation
-    const cleanPhone = playerPhone.trim().replace(/\s+/g, '');
-    const isMobileMoney =
-      ['telebirr', 'cbe_birr', 'ebirr'].includes(selectedBank?.logoType) ||
-      selectedBank?.name?.toLowerCase().includes('telebirr') ||
-      selectedBank?.name?.toLowerCase().includes('birr');
-
-    if (!cleanPhone) {
-      errs.phone = isMobileMoney
-        ? 'እባክዎ የእርስዎን ስልክ ቁጥር ያስገቡ (Please enter your phone number)'
-        : 'እባክዎ የእርስዎን የባንክ ሂሳብ ቁጥር ያስገቡ (Please enter your account number)';
-    } else if (isMobileMoney) {
-      // Must match Ethiopian mobile phone pattern: 09XXXXXXXX, 07XXXXXXXX, or +2519...
-      const ethPhoneRegex = /^(?:\+?251|0)?[79]\d{8}$/;
-      if (!ethPhoneRegex.test(cleanPhone)) {
-        errs.phone = 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 0912345678 ወይም 0712345678)';
-      }
-    } else {
-      // Regular bank account (CBE, Awash, Abyssinia, etc.)
-      const bankAccRegex = /^\d{8,18}$/;
-      if (!bankAccRegex.test(cleanPhone)) {
-        errs.phone = 'ትክክለኛ የባንክ ሂሳብ ቁጥር ያስገቡ (ከ8 እስከ 18 ድጅት ቁጥር)';
-      }
+    // Sender details describe how the player paid; they are independent of the selected receiving method.
+    const cleanAccount = senderAccount.trim().replace(/\s+/g, '');
+    if (!senderRailType) errs.senderRailType = 'Choose whether you paid from a wallet or bank account.';
+    if (!senderProvider.trim()) errs.senderProvider = 'Enter the wallet or bank you paid from.';
+    if (!senderName.trim()) errs.senderName = 'Enter the name shown on the sending account.';
+    if (!cleanAccount) {
+      errs.senderAccount = senderRailType === 'wallet'
+        ? 'Enter the sending wallet phone number.'
+        : 'Enter the sending bank account number.';
+    } else if (senderRailType === 'wallet' && !/^(?:\+?251|0)?[79]\d{8}$/.test(cleanAccount)) {
+      errs.senderAccount = 'Enter a valid Ethiopian wallet phone number.';
+    } else if (senderRailType === 'bank' && (!/^\d{8,18}$/.test(cleanAccount) || /^(?:\+?251|0)[79]\d{8}$/.test(cleanAccount))) {
+      errs.senderAccount = 'Enter an 8–18 digit bank account number, not a phone number.';
     }
 
     setErrors(errs);
@@ -233,7 +231,10 @@ export default function BankDepositModal({
           amount: parseFloat(amount),
           bankId: selectedBank.id,
           agentId: selectedAgent ? selectedAgent.id : undefined,
-          playerPhone: playerPhone.trim(),
+          senderRailType,
+          senderProvider: senderProvider.trim(),
+          senderAccount: senderAccount.trim(),
+          senderName: senderName.trim(),
           receiptRef: receiptRef.trim() || `REF-${Math.floor(100000 + Math.random() * 900000)}`,
           rawSms: rawSmsText.trim() || receiptRef.trim(),
         }),
@@ -509,7 +510,7 @@ export default function BankDepositModal({
 
               {/* Green Warning Banner matching Screenshot 2 */}
               <div className="bg-[#2e7d32] text-white p-3 rounded-xl text-[11px] leading-relaxed font-semibold shadow-sm">
-                Before creating a request, transfer funds within 10 minutes using the payment details provided below.
+                Send funds from any bank or wallet to the selected agent’s receiving details below. Then report the source account you paid from.
               </div>
 
               {/* Official Cashier Agent Selection & Availability */}
@@ -729,31 +730,36 @@ export default function BankDepositModal({
               {/* Player Phone / Account Number */}
               <div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-gray-600 mb-1">
-                  <label>የእርስዎ {selectedBank.name} ሂሳብ ቁጥር (Your Phone/Account):</label>
-                  <span className="text-[10px] text-gray-400 font-mono">
-                    {playerPhone.length > 0 ? `${playerPhone.length} digits` : ''}
-                  </span>
+                  <label>How did you send the payment?</label>
                 </div>
-                <input
-                  type="text"
-                  placeholder="09XXXXXXXX"
-                  value={playerPhone}
-                  onChange={(e) => {
-                    setPlayerPhone(e.target.value);
-                    if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
-                  }}
-                  className={`w-full px-3 py-2 border rounded-xl font-mono text-xs text-gray-900 focus:outline-none transition ${
-                    errors.phone
-                      ? 'border-red-500 bg-red-50/20 ring-1 ring-red-400'
-                      : 'border-gray-300 focus:border-green-600'
-                  }`}
-                />
-                {errors.phone && (
+                <select value={senderRailType} onChange={(e) => { setSenderRailType(e.target.value); setSenderProvider(''); setSenderAccount(''); setErrors((prev) => ({ ...prev, senderRailType: '', senderProvider: '', senderAccount: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 focus:border-green-600">
+                  <option value="">Choose source type</option>
+                  <option value="wallet">Mobile wallet (Telebirr, CBE Birr, etc.)</option>
+                  <option value="bank">Bank transfer</option>
+                </select>
+                {errors.senderRailType && (
                   <div className="text-[11px] text-red-600 font-semibold mt-1 flex items-center gap-1 animate-fade-in">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{errors.phone}</span>
+                    <span>{errors.senderRailType}</span>
                   </div>
                 )}
+                {senderRailType && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-600">Wallet or bank name</label>
+                    <input type="text" maxLength={80} placeholder={senderRailType === 'wallet' ? 'e.g. Telebirr or CBE Birr' : 'e.g. Commercial Bank of Ethiopia'} value={senderProvider} onChange={(e) => { setSenderProvider(e.target.value); if (errors.senderProvider) setErrors((prev) => ({ ...prev, senderProvider: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900" />
+                    {errors.senderProvider && <div className="text-[11px] text-red-600 mt-1">{errors.senderProvider}</div>}
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-600">Sending account number</label>
+                    <input type="text" inputMode="numeric" autoComplete="off" maxLength={senderRailType === 'wallet' ? 13 : 18} placeholder={senderRailType === 'wallet' ? '09XXXXXXXX' : '8–18 digit bank account'} value={senderAccount} onChange={(e) => { setSenderAccount(e.target.value); if (errors.senderAccount) setErrors((prev) => ({ ...prev, senderAccount: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl font-mono text-xs text-gray-900" />
+                    {errors.senderAccount && <div className="text-[11px] text-red-600 mt-1">{errors.senderAccount}</div>}
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-[10px] font-bold text-gray-600">Account holder name</label>
+                    <input type="text" autoComplete="name" maxLength={100} placeholder="Name shown on the sending account" value={senderName} onChange={(e) => { setSenderName(e.target.value); if (errors.senderName) setErrors((prev) => ({ ...prev, senderName: '' })); }} className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900" />
+                    {errors.senderName && <div className="text-[11px] text-red-600 mt-1">{errors.senderName}</div>}
+                  </div>
+                </div>}
               </div>
 
               {/* Receipt Reference Code & Smart SMS Auto-Extraction */}

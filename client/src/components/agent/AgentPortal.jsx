@@ -883,9 +883,13 @@ export default function AgentPortal({ onExit }) {
                         <span className="font-mono font-bold text-yellow-200 select-text break-all">{req.referenceCode || '--'}</span>
                       </div>
                       <div>
-                        <span className="text-gray-400 block">Sender phone / account</span>
+                        <span className="text-gray-400 block">{req.senderProvider || (req.senderRailType === 'bank' ? 'Sending bank' : 'Sending wallet')}</span>
                         <span className="font-mono text-white select-text break-all">{req.accountNumber || '--'}</span>
                       </div>
+                      {req.senderName && <div className="col-span-2">
+                        <span className="text-gray-400 block">Sending account holder</span>
+                        <span className="font-bold text-white select-text">{req.senderName}</span>
+                      </div>}
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#31226b]">

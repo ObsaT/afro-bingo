@@ -438,7 +438,7 @@ app.post('/api/admin/banks/:id/toggle', requireAdmin, (req, res) => {
 
 // Player confirms deposit (Melbet style: copies ID & generates Telegram dispatch to Agent)
 app.post('/api/wallet/deposit-request', (req, res) => {
-  const { userId, amount, bankId, agentId: reqAgentId, playerPhone, receiptRef, rawSms, receiptImage } = req.body;
+  const { userId, amount, bankId, agentId: reqAgentId, senderRailType, senderProvider, senderAccount, senderName, receiptRef, rawSms, receiptImage } = req.body;
   const user = gameEngine.users.get(String(userId));
   if (!user) return res.status(404).json({ error: 'User not found' });
   const bank = bankService.banks.find((b) => b.id === bankId);
@@ -457,10 +457,20 @@ app.post('/api/wallet/deposit-request', (req, res) => {
     return res.status(400).json({ error: `Maximum deposit amount is ${(bank.maxAmount || 50000).toLocaleString()} ETB` });
   }
 
-  const cleanPhone = (playerPhone || '').trim();
-  if (!cleanPhone) {
-    return res.status(400).json({ error: 'Sender phone or account number is required' });
+  if (senderRailType !== 'wallet' && senderRailType !== 'bank') {
+    return res.status(400).json({ error: 'Choose whether you paid from a wallet or bank account.' });
   }
+  const cleanSenderAccount = String(senderAccount || '').trim().replace(/\s+/g, '');
+  const cleanSenderName = String(senderName || '').trim();
+  const cleanSenderProvider = String(senderProvider || '').trim();
+  if (!cleanSenderName || cleanSenderName.length > 100) {
+    return res.status(400).json({ error: 'Enter the account holder name shown on the sending account.' });
+  }
+  if (!cleanSenderProvider || cleanSenderProvider.length > 80) {
+    return res.status(400).json({ error: 'Enter the wallet or bank name you paid from.' });
+  }
+  const senderAccountValidation = bankService.validateAccountForRail(senderRailType, cleanSenderAccount, cleanSenderProvider);
+  if (!senderAccountValidation.valid) return res.status(400).json({ error: senderAccountValidation.error });
 
   // Smart Reference Parsing (auto-extracts reference ID if full SMS was pasted)
   let refCode = (receiptRef || rawSms || '').trim();
@@ -522,7 +532,11 @@ app.post('/api/wallet/deposit-request', (req, res) => {
     type: 'deposit',
     amount: num,
     provider: bank.name,
-    accountNumber: cleanPhone,
+    accountNumber: cleanSenderAccount,
+    senderAccount: cleanSenderAccount,
+    senderName: cleanSenderName,
+    senderProvider: cleanSenderProvider,
+    senderRailType,
     referenceCode: refCode,
     receiptImage: receiptImage || null,
     bankId: bank.id,
@@ -565,7 +579,7 @@ app.post('/api/wallet/deposit-request', (req, res) => {
     tx,
     agentId,
     agentTelegram,
-    alert: `🔔 አዲስ ተቀማጭ ጥያቄ፡ ${num} ETB ከ ${cleanPhone} (${bank.name})`,
+    alert: `🔔 አዲስ ተቀማጭ ጥያቄ፡ ${num} ETB ከ ${cleanSenderName} (${cleanSenderProvider})`,
   });
   io.emit('transactions_updated');
 
@@ -581,12 +595,14 @@ app.post('/api/wallet/deposit-request', (req, res) => {
 🏷️ *Username:* @${user.username || 'AfroPlayer'}
 💰 *የገንዘብ መጠን (Amount):* *${num} ETB*
 🏦 *የባንክ ዘዴ (Method):* ${bank.name}
-📱 *የተላከበት ስልክ (Sender):* \`${cleanPhone}\`
+💳 *የተከፈለበት (Paid from):* ${cleanSenderProvider} (${senderRailType === 'wallet' ? 'Wallet' : 'Bank'})
+👤 *የላኪ ስም (Sender name):* ${cleanSenderName}
+🔢 *የላኪ ሂሳብ (Sender account):* \`${cleanSenderAccount}\`
 🔢 *የትራንዛክሽን ኮድ (Ref):* \`${refCode}\`
 ━━━━━━━━━━━━━━━━━━━━━
 እባክዎ ሂሳብዎን ፈትሸው በAgent Portal ቶሎ ያስገቡልኝ! አመሰግናለሁ 🙏`;
 
-  const telegramUrl = `https://t.me/${agentTelegram}?text=${encodeURIComponent(telegramMessage)}`;
+  const telegramUrl = agentTelegram ? `https://t.me/${agentTelegram}?text=${encodeURIComponent(telegramMessage)}` : null;
 
   res.json({
     success: true,

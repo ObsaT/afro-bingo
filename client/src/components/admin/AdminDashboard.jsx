@@ -1050,9 +1050,15 @@ export default function AdminDashboard({ onExit }) {
                         <span className="font-bold uppercase text-white">{tx.provider}</span>
                       </div>
                       <div>
-                        <span className="text-gray-500">Account:</span>{' '}
+                        <span className="text-gray-500">Sender account:</span>{' '}
                         <span className="font-mono text-white">{tx.accountNumber || '--'}</span>
                       </div>
+                      {(tx.senderProvider || tx.senderName) && (
+                        <div className="col-span-3 text-[10px] text-gray-300">
+                          Paid from <span className="font-bold text-white">{tx.senderProvider || (tx.senderRailType === 'bank' ? 'Bank transfer' : 'Mobile wallet')}</span>
+                          {tx.senderName && <> · Account holder <span className="font-bold text-white">{tx.senderName}</span></>}
+                        </div>
+                      )}
                       <div>
                         <span className="text-gray-500">Ref Code:</span>{' '}
                         <span className="font-mono text-yellow-300">{tx.referenceCode}</span>
@@ -2473,7 +2479,7 @@ export default function AdminDashboard({ onExit }) {
                     const account = newAgent.paymentAccounts?.[bank.id] || {};
                     return <div key={bank.id} className="rounded-lg border border-[#3c2980] p-2">
                       <div className="text-xs font-bold text-white mb-1">{bank.name} <span className="text-[9px] text-gray-400">({bank.railType === 'wallet' ? 'Wallet' : 'Bank'})</span></div>
-                      <input type="text" required placeholder={bank.railType === 'wallet' ? 'Wallet phone number' : 'Bank account number'} value={account.accountNumber || ''}
+                      <input type="text" inputMode="numeric" autoComplete="off" maxLength={bank.railType === 'wallet' ? 13 : 18} required placeholder={bank.railType === 'wallet' ? 'Agent receiving wallet phone' : 'Agent receiving bank account'} value={account.accountNumber || ''}
                         onChange={(e) => setNewAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, accountNumber: e.target.value } } }))}
                         className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white mb-1" />
                       <input type="text" required placeholder="Account holder name" value={account.recipientName || ''}
@@ -2597,7 +2603,7 @@ export default function AdminDashboard({ onExit }) {
                     const account = editingAgent.paymentAccounts?.[bank.id] || {};
                     return <div key={bank.id} className="rounded-lg border border-[#3c2980] p-2">
                       <div className="text-xs font-bold text-white mb-1">{bank.name} <span className="text-[9px] text-gray-400">({bank.railType === 'wallet' ? 'Wallet' : 'Bank'})</span></div>
-                      <input type="text" required placeholder={bank.railType === 'wallet' ? 'Wallet phone number' : 'Bank account number'} value={account.accountNumber || ''}
+                      <input type="text" inputMode="numeric" autoComplete="off" maxLength={bank.railType === 'wallet' ? 13 : 18} required placeholder={bank.railType === 'wallet' ? 'Agent receiving wallet phone' : 'Agent receiving bank account'} value={account.accountNumber || ''}
                         onChange={(e) => setEditingAgent((prev) => ({ ...prev, paymentAccounts: { ...prev.paymentAccounts, [bank.id]: { ...account, channelId: bank.id, channelName: bank.name, railType: bank.railType || 'bank', enabled: true, accountNumber: e.target.value } } }))}
                         className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white mb-1" />
                       <input type="text" required placeholder="Account holder name" value={account.recipientName || ''}
