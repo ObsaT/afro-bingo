@@ -2481,7 +2481,7 @@ export default function AdminDashboard({ onExit }) {
                         className="w-full px-3 py-1.5 bg-[#251950] border border-[#3c2980] rounded-lg text-xs text-white" />
                     </div>;
                   })}
-                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).length === 0 && <p className="text-xs text-amber-300">No active bank or wallet payment methods. Activate one before adding an agent.</p>}
+                  {banks.filter((bank) => bank.enabled !== false && bank.allowDeposit !== false).length === 0 && <p className="text-xs text-amber-300">No active payment methods yet. You can create the agent now and add account details after creating a bank or wallet.</p>}
                 </div>
               </div>
 
@@ -2547,10 +2547,10 @@ export default function AdminDashboard({ onExit }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={creatingAgent || !banks.some((bank) => bank.enabled !== false && bank.allowDeposit !== false)}
+                  disabled={creatingAgent}
                   className="min-h-11 flex-1 py-2 bg-[#f05a28] text-white text-xs font-bold rounded-xl shadow disabled:opacity-60 disabled:cursor-wait"
                 >
-                  {creatingAgent ? 'Creating…' : !banks.some((bank) => bank.enabled !== false && bank.allowDeposit !== false) ? 'Add a payment method first' : 'Create Agent'}
+                  {creatingAgent ? 'Creating…' : 'Create Agent'}
                 </button>
               </div>
             </form>

@@ -911,9 +911,6 @@ class AdminService {
     const activeDepositBanks = (this.bankService?.banks || []).filter(
       (bank) => bank.enabled !== false && bank.allowDeposit !== false
     );
-    if (activeDepositBanks.length === 0) {
-      return { success: false, error: 'Add an active bank or wallet payment method before creating an agent.' };
-    }
     const suppliedAccounts = agentData.paymentAccounts && typeof agentData.paymentAccounts === 'object'
       ? agentData.paymentAccounts
       : {};
