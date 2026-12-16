@@ -172,6 +172,8 @@ export default function AdminDashboard({ onExit }) {
 
   // Bank Management states
   const [banks, setBanks] = useState([]);
+  const [storageStatus, setStorageStatus] = useState(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
   const [editingBank, setEditingBank] = useState(null);
   const [showEditBankModal, setShowEditBankModal] = useState(false);
   const [showAddBankModal, setShowAddBankModal] = useState(false);
@@ -287,6 +289,74 @@ export default function AdminDashboard({ onExit }) {
     } catch (err) {}
   };
 
+  // Fetch Storage Persistence Status
+  const fetchStorageStatus = async () => {
+    if (!token) return;
+    try {
+      const res = await fetch('/api/admin/storage-status', { headers: authHeaders });
+      const data = await res.json();
+      if (data.success) setStorageStatus(data);
+    } catch (err) {}
+  };
+
+  // Download Full Backup JSON
+  const handleDownloadBackup = async () => {
+    try {
+      const res = await fetch('/api/admin/backup', { headers: authHeaders });
+      const data = await res.json();
+      if (!data.success || !data.backup) {
+        alert('Failed to generate backup');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data.backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `afro-bingo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showNotification('✅ Full database backup downloaded!');
+    } catch (err) {
+      alert('Failed to download backup');
+    }
+  };
+
+  // Restore Full Backup JSON
+  const handleRestoreBackup = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRestoringBackup(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/admin/restore', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(parsed),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showNotification(data.message || 'Backup restored!');
+        fetchStats();
+        fetchPayments();
+        fetchPlayers();
+        fetchAgents();
+        fetchSettings();
+        fetchBanks();
+        fetchStorageStatus();
+      } else {
+        alert(data.error || 'Failed to restore backup');
+      }
+    } catch (err) {
+      alert('Invalid backup JSON file');
+    } finally {
+      setRestoringBackup(false);
+    }
+  };
+
   useEffect(() => {
     if (token) {
       fetchStats();
@@ -295,6 +365,7 @@ export default function AdminDashboard({ onExit }) {
       fetchAgents();
       fetchSettings();
       fetchBanks();
+      fetchStorageStatus();
 
       // Real-time Socket listener for incoming deposits & withdrawals with sound alerts
       const socket = io('/', { transports: ['websocket', 'polling'] });
@@ -2194,6 +2265,64 @@ export default function AdminDashboard({ onExit }) {
                     Save Settings
                   </button>
                 </form>
+              )}
+            </div>
+
+            {/* Persistent Database & Backup Tools */}
+            <div className="bg-[#1b123d] p-4 rounded-2xl border border-cyan-500/30 flex flex-col gap-3 shadow-lg">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>💾</span>
+                    <span>Persistent Storage & Backup (የዳታቤዝ ቋሚ ማስቀመጫ)</span>
+                  </h3>
+                  <p className="text-[11px] text-gray-300 mt-0.5">
+                    Storage Mode:{' '}
+                    <span
+                      className={`font-black px-2 py-0.5 rounded-full text-[10px] ${
+                        storageStatus?.storage?.mode === 'postgres'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : storageStatus?.storage?.mode === 'persistent_disk'
+                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      }`}
+                    >
+                      {storageStatus?.storage?.mode === 'postgres'
+                        ? '🟢 PostgreSQL (Safe Across Redeploys)'
+                        : storageStatus?.storage?.mode === 'persistent_disk'
+                        ? '🟢 Persistent Disk (Safe Across Redeploys)'
+                        : '🟡 Local SQLite (Resets on Render Free Redeploy)'}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadBackup}
+                    className="px-3 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl shadow transition active:scale-95"
+                  >
+                    ⬇️ Export Backup
+                  </button>
+                  <label className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow transition active:scale-95 cursor-pointer">
+                    <span>{restoringBackup ? '⏳ Restoring...' : '⬆️ Restore Backup'}</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={handleRestoreBackup}
+                      disabled={restoringBackup}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {storageStatus?.storage?.mode === 'ephemeral_local' && (
+                <div className="text-[10px] text-amber-200 bg-amber-950/50 p-2.5 rounded-xl border border-amber-500/40 leading-relaxed">
+                  ⚠️ <b>Why data resets on Render code updates:</b> Without <code>DATABASE_URL</code> (PostgreSQL) or a paid Render Persistent Disk, Render Free instances wipe local files on every redeploy.
+                  <br />
+                  ✅ <b>Permanent Fix:</b> Create a free PostgreSQL database on Render (or Neon/Supabase) and add <code>DATABASE_URL</code> to your Render Web Service Environment Variables — all players, winnings, agents, payment methods, and settings will persist forever across updates!
+                </div>
               )}
             </div>
 

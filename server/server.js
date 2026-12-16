@@ -12,6 +12,7 @@ const AdminService = require('./adminService');
 const BankService = require('./bankService');
 const voiceService = require('./voiceService');
 const { parseEthiopianSms } = require('./smsParser');
+const database = require('./database');
 
 const app = express();
 const server = http.createServer(app);
@@ -25,19 +26,18 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 const PORT = process.env.PORT || 4000;
 const MINI_APP_URL = process.env.MINI_APP_URL || 'https://afro-bingo-30fz.onrender.com';
-
-// Initialize Game Engine & Admin & Bank Services
-const gameEngine = new BingoGameEngine(io);
-const adminService = new AdminService(gameEngine);
-const bankService = new BankService(adminService);
-
-// Telegram Bot initialization
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '9125335414:AAF5DPadg3Bi25rSHi01sEnjXB20Mb_VAQ8';
-const { bot, notifyAgentOnDeposit } = setupTelegramBot(BOT_TOKEN, MINI_APP_URL, adminService, bankService, io, gameEngine);
+
+// Initialized in startServer() after database.init() loads persistent state
+let gameEngine;
+let adminService;
+let bankService;
+let bot = null;
+let notifyAgentOnDeposit = () => {};
 
 // --- REST Endpoints ---
 
@@ -78,21 +78,28 @@ app.post('/api/wallet/deposit', (req, res) => {
 // Transfer between Main Wallet and Play Wallet
 app.post('/api/wallet/transfer', (req, res) => {
   const { userId, amount, direction } = req.body; // direction: 'main_to_play' | 'play_to_main'
-  const user = gameEngine.users.get(userId);
+  const user = gameEngine.users.get(String(userId));
   if (!user) return res.status(404).json({ error: 'User not found' });
 
   const num = parseInt(amount);
   if (!num || num <= 0) return res.status(400).json({ error: 'Invalid amount' });
 
   if (direction === 'main_to_play') {
-    if (user.mainWallet < num) return res.status(400).json({ error: 'Insufficient Main Wallet balance' });
+    if ((user.mainWallet || 0) < num) return res.status(400).json({ error: 'Insufficient Main Wallet balance' });
     user.mainWallet -= num;
-    user.playWallet += num;
+    user.playWallet = (user.playWallet || 0) + num;
   } else {
-    if (user.playWallet < num) return res.status(400).json({ error: 'Insufficient Play Wallet balance' });
+    if ((user.playWallet || 0) < num) return res.status(400).json({ error: 'Insufficient Play Wallet balance' });
     user.playWallet -= num;
-    user.mainWallet += num;
+    user.mainWallet = (user.mainWallet || 0) + num;
   }
+
+  gameEngine.saveUsers();
+  io.to(`user_${user.id}`).emit('wallet_updated', {
+    userId: user.id,
+    mainWallet: user.mainWallet,
+    playWallet: user.playWallet,
+  });
 
   res.json({
     success: true,
@@ -969,6 +976,55 @@ io.on('connection', (socket) => {
   });
 });
 
+// Persistence & Backup Endpoints for Admin
+app.get('/api/admin/storage-status', requireAdmin, (req, res) => {
+  res.json({
+    success: true,
+    storage: database.getStorageStatus(),
+    counts: {
+      players: gameEngine.users.size,
+      agents: adminService.agents.length,
+      paymentMethods: bankService.banks.length,
+      transactions: adminService.transactions.length,
+    },
+  });
+});
+
+app.get('/api/admin/backup', requireAdmin, (req, res) => {
+  const snapshot = database.exportAllSettings();
+  res.json({ success: true, backup: snapshot });
+});
+
+app.post('/api/admin/restore', requireAdmin, async (req, res) => {
+  try {
+    const importedCount = database.importAllSettings(req.body);
+    await database.flush();
+
+    // Reload in-memory services from restored store
+    gameEngine.users.clear();
+    gameEngine.loadUsers();
+    gameEngine.loadPersistentSettings();
+    adminService.transactions = database.getSetting('transactions') || [];
+    adminService.verifiedReceipts = database.getSetting('verified_receipts') || [];
+    adminService.withdrawalCutPercent = Number(database.getSetting('withdrawal_cut_percent') ?? 10);
+    adminService.agents = (database.getSetting('agents') || []).map((a) => adminService.normalizeAgentRecord(a, []));
+    bankService.banks = (database.getSetting('payment_methods') || []).map((b) => bankService.normalizeBankRecord(b));
+    adminService.setBankService(bankService);
+
+    io.emit('agents_updated');
+    io.emit('transactions_updated');
+    io.emit('game_state', gameEngine.getClientState());
+
+    res.json({
+      success: true,
+      importedCount,
+      message: `✅ Restored ${importedCount} data collections successfully!`,
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message || 'Invalid backup file' });
+  }
+});
+
 // Serve frontend in production/dist
 const clientDist = path.join(__dirname, '../client/dist');
 app.use(express.static(clientDist));
@@ -976,6 +1032,35 @@ app.use((req, res) => {
   res.sendFile(path.join(clientDist, 'index.html'));
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 [Nam Afro Bingo] Server running on http://localhost:${PORT}`);
+async function startServer() {
+  await database.init();
+
+  gameEngine = new BingoGameEngine(io);
+  adminService = new AdminService(gameEngine);
+  bankService = new BankService(adminService);
+  if (typeof adminService.setBankService === 'function') {
+    adminService.setBankService(bankService);
+  }
+
+  const botSetup = setupTelegramBot(BOT_TOKEN, MINI_APP_URL, adminService, bankService, io, gameEngine);
+  bot = botSetup.bot;
+  notifyAgentOnDeposit = botSetup.notifyAgentOnDeposit || (() => {});
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 [Nam Afro Bingo] Server running on http://localhost:${PORT}`);
+  });
+}
+
+async function handleShutdown(signal) {
+  console.log(`\n[Server] Received ${signal}, flushing persistent database writes...`);
+  await database.flush();
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+process.on('SIGINT', () => handleShutdown('SIGINT'));
+
+startServer().catch((err) => {
+  console.error('❌ Fatal startup error:', err);
+  process.exit(1);
 });
